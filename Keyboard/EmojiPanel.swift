@@ -57,14 +57,19 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         hold.delegate = self
         collection.addGestureRecognizer(hold)
 
+        // ABC and backspace wide like keys; search sits away from ABC (it was hit by mistake)
         let bar = UIStackView()
-        bar.distribution = .fillEqually
-        bar.addArrangedSubview(PanelButton.make(title: "ABC") { [weak self] in self?.onClose?() })
-        bar.addArrangedSubview(PanelButton.make(symbol: "magnifyingglass") { [weak self] in self?.onSearch?() })
-        for (i, group) in groups.enumerated() {
-            bar.addArrangedSubview(PanelButton.make(title: Self.symbols[group.name] ?? "•", fontSize: 20) { [weak self] in self?.jump(to: i) })
+        let abc = PanelButton.make(title: "ABC", fontSize: 17) { [weak self] in self?.onClose?() }
+        let back = PanelButton.make(symbol: "delete.left", repeats: true) { [weak self] in self?.onBackspace?() }
+        var cells: [UIView] = groups.enumerated().map { i, group in
+            PanelButton.make(title: Self.symbols[group.name] ?? "•", fontSize: 20) { [weak self] in self?.jump(to: i) }
         }
-        bar.addArrangedSubview(PanelButton.make(symbol: "delete.left", repeats: true) { [weak self] in self?.onBackspace?() })
+        cells.append(PanelButton.make(symbol: "magnifyingglass") { [weak self] in self?.onSearch?() })
+        for v in [abc as UIView] + cells + [back] { bar.addArrangedSubview(v) }
+        NSLayoutConstraint.activate(cells.dropFirst().map { $0.widthAnchor.constraint(equalTo: cells[0].widthAnchor) } + [
+            abc.widthAnchor.constraint(equalTo: cells[0].widthAnchor, multiplier: 2),
+            back.widthAnchor.constraint(equalTo: cells[0].widthAnchor, multiplier: 1.5),
+        ])
 
         for v in [collection, bar] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false

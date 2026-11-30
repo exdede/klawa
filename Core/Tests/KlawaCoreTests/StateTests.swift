@@ -53,6 +53,15 @@ final class TextOpsTests: XCTestCase {
         XCTAssertFalse(TextOps.shouldInsertPeriod(contextBefore: "hello ", lastSpaceAt: nil, now: 0.3))
     }
 
+    func testSpaceBeforePunctuation() {
+        XCTAssertTrue(TextOps.shouldRemoveSpace(before: "?", contextBefore: "naprawdę "))
+        XCTAssertTrue(TextOps.shouldRemoveSpace(before: ",", contextBefore: "mam 2 "))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: "a", contextBefore: "hello "))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "koniec. "))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "hello"))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: " "))
+    }
+
     func testWordDelete() {
         XCTAssertEqual(TextOps.wordDeleteCount(contextBefore: "ala ma kota  "), 6)
         XCTAssertEqual(TextOps.wordDeleteCount(contextBefore: "to 😀"), 1)

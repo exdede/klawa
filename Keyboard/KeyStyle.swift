@@ -7,7 +7,9 @@ enum KeyStyle {
     static let keyGap: CGFloat = 6
     static let sideMargin: CGFloat = 6
     static let topPadding: CGFloat = 8
-    static let bottomPadding: CGFloat = 4
+    // Taps a bit below the bottom row still hit it; below the keyboard is the system globe bar,
+    // which gets nothing. Apple keeps about this much under its bottom row too.
+    static let bottomPadding: CGFloat = 8
     static let topBarHeight: CGFloat = 44
     static let cornerRadius: CGFloat = 8
     static var keysHeight: CGFloat { topPadding + 4 * keyHeight + 3 * rowGap + bottomPadding }

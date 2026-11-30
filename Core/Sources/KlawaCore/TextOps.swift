@@ -8,6 +8,13 @@ public enum TextOps {
         return c.isLetter || c.isNumber
     }
 
+    /// "word ." -> "word.": the space before . , ? ! : ; goes away, so a sentence ends right.
+    public static func shouldRemoveSpace(before text: String, contextBefore: String?) -> Bool {
+        guard [".", ",", "?", "!", ":", ";"].contains(text), let before = contextBefore, before.hasSuffix(" "),
+              let c = before.dropLast().last else { return false }
+        return c.isLetter || c.isNumber
+    }
+
     /// Characters to delete for one word-delete: trailing whitespace, then a run of word
     /// characters or a run of other non-space characters (punctuation, emoji).
     public static func wordDeleteCount(contextBefore: String?) -> Int {

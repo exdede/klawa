@@ -22,6 +22,7 @@ final class KeyboardViewController: UIInputViewController {
     private var layoutName = LayoutName.qwerty
     private var haptics = true
     private var autocorrect = true
+    private var klawaEmoji = false
     private var customWords: [String] = []
     private var languageMode = LanguageMode.pl
     private var lastSpaceAt: TimeInterval?
@@ -153,6 +154,7 @@ final class KeyboardViewController: UIInputViewController {
         haptics = d?.object(forKey: SettingsKey.haptics) as? Bool ?? true
         autocorrect = d?.object(forKey: SettingsKey.autocorrect) as? Bool ?? true
         keyboard.showsBubble = d?.bool(forKey: SettingsKey.keyPopup) ?? false
+        klawaEmoji = d?.bool(forKey: SettingsKey.klawaEmoji) ?? false
         customWords = CustomWords.load()
         languageMode = d?.string(forKey: SettingsKey.languageMode).flatMap(LanguageMode.init(rawValue:)) ?? .pl
         applyLanguage()
@@ -404,6 +406,9 @@ final class KeyboardViewController: UIInputViewController {
         lastCorrection = nil
         freshClip = nil // typing on: the paste offer goes away
         if [".", ",", "?", "!", ":", ";"].contains(text) { finishWord() }
+        if TextOps.shouldRemoveSpace(before: text, contextBefore: textDocumentProxy.documentContextBeforeInput) {
+            textDocumentProxy.deleteBackward()
+        }
         textDocumentProxy.insertText(text)
         lastSpaceAt = nil
         let before = state.shift
@@ -455,6 +460,8 @@ final class KeyboardViewController: UIInputViewController {
             if barMode == .translate { barTextChanged() } // language key flips the direction
         case .emoji:
             barMode = nil
+            // Apple's emoji keyboard: the next keyboard in Settings, its ABC key comes back here
+            guard klawaEmoji else { return advanceToNextInputMode() }
             showEmoji()
             return
         case .character, .backspace, .globe:

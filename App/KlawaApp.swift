@@ -14,6 +14,7 @@ struct ContentView: View {
     @AppStorage(SettingsKey.haptics, store: AppGroup.defaults) private var haptics = true
     @AppStorage(SettingsKey.autocorrect, store: AppGroup.defaults) private var autocorrect = true
     @AppStorage(SettingsKey.keyPopup, store: AppGroup.defaults) private var keyPopup = false
+    @AppStorage(SettingsKey.klawaEmoji, store: AppGroup.defaults) private var klawaEmoji = false
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,7 @@ struct ContentView: View {
                     Toggle("Wibracje", isOn: $haptics)
                     Toggle("Autokorekta", isOn: $autocorrect)
                     Toggle("Powiększona litera nad klawiszem", isOn: $keyPopup)
+                    Toggle("Własne emoji Klawy zamiast emoji Apple", isOn: $klawaEmoji)
                 } header: {
                     Text("Ustawienia")
                 } footer: {
