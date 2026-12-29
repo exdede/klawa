@@ -16,12 +16,35 @@ public enum MathEval {
         var expr = tail.trimmingCharacters(in: .whitespaces)
         let endsWithEquals = expr.hasSuffix("=")
         if endsWithEquals { expr = String(expr.dropLast()).trimmingCharacters(in: .whitespaces) }
-        while let f = expr.first, "+*/×÷^%)=".contains(f) { expr.removeFirst() } // "a-b" style text before
+        // "a-b" style text before, or the end of a sentence ("tak, 2*3"); ".5*2" stays
+        while let f = expr.first, "+*/×÷^%)= ".contains(f) || (".,".contains(f) && expr.dropFirst().first == " ") { expr.removeFirst() }
+        if !endsWithEquals, tail.last?.isWhitespace == true || looksLikeDate(expr) { return nil }
+        expr = afterStrayNumber(expr)
         guard expr.contains(where: \.isNumber) else { return nil }
         var parser = Parser(Array(expr.filter { $0 != " " }))
         guard let value = parser.parse(), parser.sawOperator, value.isFinite else { return nil }
         let text = format(value, comma: expr.contains(","))
         return Result(display: "= " + text, insert: (endsWithEquals ? "" : "=") + text)
+    }
+
+    /// "2026-12-30", "30/12/2026", "123-456-789": a date or a phone number, unless "=" asks for the result.
+    private static func looksLikeDate(_ expr: String) -> Bool {
+        ["-", "/"].contains { separator in
+            let parts = expr.components(separatedBy: separator)
+            return parts.count > 2 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isNumber || $0 == " " } }
+        }
+    }
+
+    /// "kup 2 3*4" is about 3*4: a number that ends with a space is left out, unless the space groups
+    /// thousands ("12 000*2").
+    private static func afterStrayNumber(_ expr: String) -> String {
+        let parts = expr.components(separatedBy: " ")
+        var start = 0
+        for i in parts.indices.dropFirst() {
+            guard let l = parts[i - 1].last, l.isNumber, let f = parts[i].first, f.isNumber else { continue }
+            if parts[i].prefix(while: \.isNumber).count != 3 { start = i }
+        }
+        return parts[start...].joined(separator: " ")
     }
 
     static func format(_ v: Double, comma: Bool) -> String {

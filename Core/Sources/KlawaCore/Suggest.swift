@@ -13,14 +13,26 @@ public struct UserWords: Codable, Equatable {
         guard !w.isEmpty else { return }
         counts[w, default: 0] += times
         if let p = previous?.lowercased(), !p.isEmpty { next[p, default: [:]][w, default: 0] += times }
-        if counts.count > 3000 { counts = Self.keepTop(counts, 2000) }
-        if next.count > 3000 { next = next.filter { $0.value.values.reduce(0, +) > 1 } }
+        if counts.count > 3000 { counts = Self.keepTop(counts, 2000) { $0 } }
+        if next.count > 3000 { next = Self.keepTop(next, 2000) { $0.values.reduce(0, +) } }
     }
 
     public func knows(_ word: String) -> Bool { (counts[word.lowercased()] ?? 0) >= 2 }
 
-    private static func keepTop(_ d: [String: Int], _ n: Int) -> [String: Int] {
-        Dictionary(uniqueKeysWithValues: d.sorted { $0.value > $1.value }.prefix(n).map { ($0.key, $0.value) })
+    /// Removes the word everywhere, as if it was never typed.
+    public mutating func forget(_ word: String) {
+        let w = word.lowercased()
+        counts[w] = nil
+        next[w] = nil
+        for (p, following) in next where following[w] != nil {
+            next[p]![w] = nil
+            if next[p]!.isEmpty { next[p] = nil }
+        }
+    }
+
+    private static func keepTop<V>(_ d: [String: V], _ n: Int, by uses: (V) -> Int) -> [String: V] {
+        let top = d.sorted { (uses($0.value), $1.key) > (uses($1.value), $0.key) }.prefix(n)
+        return Dictionary(uniqueKeysWithValues: top.map { ($0.key, $0.value) })
     }
 }
 
@@ -69,12 +81,15 @@ public struct Suggester {
     private static let alphabet = Array("abcdefghijklmnopqrstuvwxyz")
 
     /// `custom`: the owner's own words with exact capitals (names); always known, suggested first.
+    /// `kept`: words the owner took back from autocorrect. `rules`: own replacements, lowercase typed -> text.
+    /// `names`: from Contacts; never corrected, suggested after ordinary words.
     public func suggest(typed: String, previous: String?, language: LanguageMode, user: UserWords,
-                        custom: [String] = []) -> Suggestions {
+                        custom: [String] = [], kept: KeptWords = KeptWords(), rules: [String: String] = [:],
+                        names: [String] = []) -> Suggestions {
         let learnedNext = previous.flatMap { user.next[$0.lowercased()] } ?? [:]
         let corpusNext = next?.after(previous, language: language) ?? []
         guard !typed.isEmpty else {
-            var words = learnedNext.sorted { $0.value > $1.value }.prefix(3).map(\.key)
+            var words = learnedNext.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(3).map(\.key)
             for w in corpusNext where words.count < 3 && !words.contains(where: { $0.lowercased() == w.lowercased() }) {
                 words.append(w)
             }
@@ -127,11 +142,14 @@ public struct Suggester {
             add(w, log(Float(n)) - 12 - (Lexicon.fold(w).count == key.count ? 0 : 1), correction: false)
         }
 
+        for name in names where Lexicon.fold(name).hasPrefix(key) { add(name, -11, correction: false) }
+
         best[typed] = nil
         best[lower] = nil
         let ranked = best.sorted { $0.value.score > $1.value.score || ($0.value.score == $1.value.score && $0.key < $1.key) }
         var result = Suggestions(words: ranked.prefix(3).map { Self.matchCase($0.key, typed) })
-        result.autocorrect = autocorrection(typed: typed, lower: lower, language: language, user: user, custom: custom,
+        result.autocorrect = autocorrection(typed: typed, lower: lower, language: language, custom: custom, rules: rules,
+                                            kept: kept.blocks(typed) || names.contains { $0.lowercased() == lower }, user: user,
                                             top: ranked.first { $0.value.correction && $0.value.score > -17 }?.key)
         if let a = result.autocorrect, let i = result.words.firstIndex(of: a), i > 0 {
             result.words.remove(at: i)
@@ -142,9 +160,14 @@ public struct Suggester {
         return result
     }
 
-    private func autocorrection(typed: String, lower: String, language: LanguageMode, user: UserWords,
-                                custom: [String], top: String?) -> String? {
+    private func autocorrection(typed: String, lower: String, language: LanguageMode, custom: [String],
+                                rules: [String: String], kept: Bool, user: UserWords, top: String?) -> String? {
+        if let text = rules[lower] { // set by the owner on purpose, so it beats everything else
+            let fixed = Self.matchCase(text, typed)
+            return fixed == typed ? nil : fixed
+        }
         guard typed.dropFirst().allSatisfy({ !$0.isUppercase }) else { return nil } // CAPS = on purpose
+        guard !kept else { return nil }
         if let own = custom.first(where: { $0.lowercased() == lower }) { return own == typed ? nil : own } // "ewa" -> "Ewa"
         if lexicon.contains(typed) || user.knows(typed) {
             // English "i" -> "I" style case fixes only when typing English
@@ -180,8 +203,9 @@ public struct Suggester {
         return out
     }
 
-    /// "Zolw" -> "Żółw"; "I" stays "I".
+    /// "Zolw" -> "Żółw", "ZOLW" -> "ŻÓŁW"; "I" stays "I".
     static func matchCase(_ word: String, _ typed: String) -> String {
+        if typed.count > 1, typed.contains(where: \.isUppercase), !typed.contains(where: \.isLowercase) { return word.uppercased() }
         guard let first = typed.first, first.isUppercase else { return word }
         return word.prefix(1).uppercased() + word.dropFirst()
     }

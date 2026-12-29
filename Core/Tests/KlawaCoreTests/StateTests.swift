@@ -60,6 +60,23 @@ final class TextOpsTests: XCTestCase {
         XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "koniec. "))
         XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "hello"))
         XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: " "))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ":", contextBefore: "hej ")) // "hej :)"
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ";", contextBefore: "hej "))
+        XCTAssertTrue(TextOps.shouldRemoveSpace(before: ":", contextBefore: "lista ", addedByKeyboard: true))
+        XCTAssertTrue(TextOps.shouldRemoveSpace(before: ")", contextBefore: "(tak ", addedByKeyboard: true))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: "a", contextBefore: "tak ", addedByKeyboard: true))
+    }
+
+    func testWholeWord() {
+        for whole in ["kot", "ala ma kot", "(kot", "„kot", "biało-czerwon", "tak,nie", "", "ala "] {
+            XCTAssertTrue(TextOps.isWholeWord(contextBefore: whole, contextAfter: nil), whole)
+        }
+        for part in ["@exdede", "#kot", "exdede.xyz", "https://exdede", ":smile", "snake_case", "10min", "a@b"] {
+            XCTAssertFalse(TextOps.isWholeWord(contextBefore: part, contextAfter: nil), part)
+        }
+        XCTAssertFalse(TextOps.isWholeWord(contextBefore: "zol", contextAfter: "w i kot")) // cursor inside a word
+        XCTAssertTrue(TextOps.isWholeWord(contextBefore: "zolw", contextAfter: " i kot"))
+        XCTAssertTrue(TextOps.isWholeWord(contextBefore: nil, contextAfter: nil))
     }
 
     func testWordDelete() {
