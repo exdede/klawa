@@ -25,6 +25,8 @@ final class KeyboardView: UIView {
     private var keyViews: [KeyView] = []
     private var rowRanges: [Range<Int>] = []
     private var uppercase = false
+    private struct Look: Equatable { let rows: [[Key]], uppercase: Bool, shift: ShiftState, labels: [String?] }
+    private var shown: Look?
 
     private enum Mode { case normal, alternates(AlternatesPopup), cursor, backspace, function }
 
@@ -53,6 +55,10 @@ final class KeyboardView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     func configure(rows: [[Key]], uppercase: Bool, shift: ShiftState, languageLabel: String, spaceLabel: String, returnLabel: String?) {
+        // called after every key; drawing 33 keys again when nothing changed is wasted work
+        let look = Look(rows: rows, uppercase: uppercase, shift: shift, labels: [languageLabel, spaceLabel, returnLabel])
+        guard look != shown else { return }
+        shown = look
         if rows != self.rows {
             self.rows = rows
             rebuild()
@@ -453,12 +459,15 @@ final class KeyView: UIView {
     private let icon = UIImageView()
     private let hint = UILabel()
     private var isFunction = false
+    private var pressed = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         layer.cornerRadius = KeyStyle.cornerRadius
         layer.cornerCurve = .continuous
         isUserInteractionEnabled = false
+        isAccessibilityElement = true
+        accessibilityTraits = .keyboardKey
         label.textAlignment = .center
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.6
@@ -518,10 +527,30 @@ final class KeyView: UIView {
         label.textColor = color
         icon.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19)) }
         hint.text = key.hint
-        backgroundColor = isFunction ? KeyStyle.functionKey : KeyStyle.letterKey
+        accessibilityLabel = Self.spoken(key.kind) ?? title
+        accessibilityValue = key.kind == .language ? languageLabel : nil
+        setPressed(pressed) // a key held down stays dark when the labels change
+    }
+
+    /// What VoiceOver says for keys drawn as symbols.
+    private static func spoken(_ kind: KeyKind) -> String? {
+        switch kind {
+        case .shift: return "Shift"
+        case .backspace: return "Usuń"
+        case .space: return "Spacja"
+        case .returnKey: return "Return"
+        case .language: return "Język"
+        case .emoji: return "Emoji"
+        case .globe: return "Następna klawiatura"
+        case .pageNumbers: return "Cyfry"
+        case .pageSymbols: return "Symbole"
+        case .pageLetters: return "Litery"
+        case .character: return nil
+        }
     }
 
     func setPressed(_ on: Bool) {
+        pressed = on
         backgroundColor = on ? KeyStyle.pressedKey : (isFunction ? KeyStyle.functionKey : KeyStyle.letterKey)
     }
 

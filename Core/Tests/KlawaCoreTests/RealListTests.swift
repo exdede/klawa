@@ -18,8 +18,8 @@ final class RealListTests: XCTestCase {
 
     func testEverydayFixes() {
         for (typed, language, want) in [
-            ("ill", LanguageMode.en, "I'll"), ("ill", .pl, "I'll"), ("im", .en, "I'm"), ("dont", .en, "don't"), ("teh", .en, "the"),
-            ("youre", .en, "you're"), ("becuase", .en, "because"), ("i", .en, "I"),
+            ("ill", LanguageMode.en, "I'll"), ("ill", .pl, "I'll"), ("im", .en, "I'm"), ("dont", .en, "don't"),
+            ("youre", .en, "you're"),   ("i", .en, "I"),
             ("sie", .pl, "się"), ("zrobie", .pl, "zrobię"), ("zolw", .pl, "żółw"), ("nue", .pl, "nie"), ("wlasnie", .pl, "właśnie"),
             ("moze", .pl, "może"), ("dzieki", .pl, "dzięki"),
         ] { XCTAssertEqual(fix(typed, language), want, "\(typed) \(language)") }
@@ -29,6 +29,35 @@ final class RealListTests: XCTestCase {
         for w in ["ze", "laska", "nie", "to", "jest", "kot", "well", "were", "hell", "the", "ok", "no", "co"] {
             for language in LanguageMode.allCases { XCTAssertNil(fix(w, language), "\(w) \(language)") }
         }
+    }
+
+    func testMisspellingsAreCorrectedOnlyWhenTheOwnerMarksThem() {
+        var s = Self.suggester
+        for (typed, language, want) in [("teh", LanguageMode.en, "the"), ("becuase", .en, "because"), ("thier", .en, "their"),
+                                        ("mnei", .pl, "mnie"), ("bradzo", .pl, "bardzo")] {
+            XCTAssertNil(fix(typed, language), typed)
+            s.misspellings = [typed]
+            XCTAssertEqual(s.suggest(typed: typed, previous: nil, language: language, user: UserWords()).autocorrect, want)
+        }
+        s.misspellings = ["teh"]
+        XCTAssertFalse(s.suggest(typed: "te", previous: nil, language: .en, user: UserWords()).words.contains("teh"))
+    }
+
+    func testWordsWithTwoLives() {
+        XCTAssertNil(fix("im", .pl)) // "im dalej, tym lepiej"
+        for w in ["donut", "tnę", "atm", "gonna", "woulda", "threes"] {
+            for language in LanguageMode.allCases { XCTAssertNil(fix(w, language), "\(w) \(language)") }
+        }
+    }
+
+    func testCompletions() {
+        func words(_ typed: String, after previous: String? = nil, _ language: LanguageMode = .pl) -> [String] {
+            Self.suggester.suggest(typed: typed, previous: previous, language: language, user: UserWords()).words
+        }
+        XCTAssertTrue(words("dzięku").contains("dziękuję"))
+        XCTAssertTrue(words("św").allSatisfy { $0.hasPrefix("św") })
+        XCTAssertTrue(words("beca", .en).contains("because"))
+        for p in ["p", "z", "s", "n", "w"] { XCTAssertEqual(words(p).count, 3, p) }
     }
 
     func testSpeed() {

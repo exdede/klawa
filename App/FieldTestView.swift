@@ -2,6 +2,34 @@
 import SwiftUI
 import UIKit
 import WebKit
+import KlawaCore
+
+/// `-seed`: example words for the screenshots. `-look <name>`: which draft of the layout button to draw.
+enum DemoData {
+    static func seedIfAsked() {
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-look"), i + 1 < args.count { WordStore.defaults.set(args[i + 1], forKey: "layoutButtonLook") }
+        if let i = args.firstIndex(of: "-layout"), i + 1 < args.count { WordStore.defaults.set(args[i + 1], forKey: SettingsKey.layout) }
+        if args.contains("-reset") {
+            WordStore.kept = KeptWords()
+            WordStore.replacements = [:]
+            WordStore.userWords = UserWords()
+            WordStore.migrated = true
+            WordStore.defaults.set(args.contains("-en") ? "en" : "pl", forKey: SettingsKey.languageMode)
+        }
+        guard args.contains("-seed") else { return }
+        var kept = KeptWords()
+        for (i, w) in [("ill", "I'll"), ("exdede", "exceed"), ("spoko", "spoku"), ("donut", nil)].enumerated() {
+            kept.add(w.0, corrected: w.1, at: Date().addingTimeInterval(Double(-i) * 86400 * 3))
+        }
+        WordStore.kept = kept
+        WordStore.replacements = ["zw": "zaraz wracam", "nwm": "nie wiem", "ntp": "nie ma sprawy"]
+        var words = UserWords()
+        for (w, n) in [("skibidi", 14), ("mapart", 31), ("klawa", 9)] { words.learn(w, after: nil, times: n) }
+        WordStore.userWords = words
+        WordStore.migrated = true
+    }
+}
 
 /// Test screen for CI (`-fieldTest <scenario>`): one kind of text field at a time, so the simulator
 /// can show which keyboard iOS picks for it. Not in release builds.
@@ -46,6 +74,7 @@ private final class FieldTestController: UIViewController {
         let password = { self.field("password") { $0.isSecureTextEntry = true; $0.textContentType = .password } }
         var fields: [UIView]
         switch scenario {
+        case "dark": fields = [field("target") { $0.keyboardAppearance = .dark }]
         case "ascii": fields = [field("target") { $0.keyboardType = .asciiCapable }]
         case "email": fields = [field("target") { $0.keyboardType = .emailAddress }]
         case "url": fields = [field("target") { $0.keyboardType = .URL }]

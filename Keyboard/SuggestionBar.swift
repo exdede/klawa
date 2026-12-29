@@ -1,4 +1,5 @@
 import UIKit
+import KlawaCore
 
 /// Strip above the keys: three suggestion slots like iOS (best in the middle), or the
 /// emoji search query with matching emoji.
@@ -10,6 +11,12 @@ final class SuggestionBar: UIView {
     var onSnippets: (() -> Void)?
     var onTranslate: (() -> Void)?
     var onTranslationTap: (() -> Void)?
+    var onLayout: (() -> Void)?
+    var onNoticeAction: (() -> Void)?
+    var layoutName: LayoutName {
+        get { layoutButton.layoutName }
+        set { layoutButton.layoutName = newValue }
+    }
 
     private let slots = UIStackView()
     private let slotRow = UIStackView()
@@ -23,6 +30,16 @@ final class SuggestionBar: UIView {
     private let queryLabel = UILabel()
     private let results = UIScrollView()
     private let resultsStack = UIStackView()
+    private lazy var layoutButton: LayoutButton = {
+        var look = LayoutButton.Look.toggle
+        #if DEBUG
+        look = WordStore.defaults.string(forKey: "layoutButtonLook").flatMap(LayoutButton.Look.init(rawValue:)) ?? look
+        #endif
+        return LayoutButton(look: look) { [weak self] in self?.onLayout?() }
+    }()
+    private let noticeRow = UIStackView()
+    private let noticeLabel = UILabel()
+    private let noticeButton = UIButton(type: .system)
     private let translateRow = UIStackView()
     private let translateSource = UILabel()
     private let translateResult = UILabel()
@@ -35,12 +52,16 @@ final class SuggestionBar: UIView {
         slotRow.addArrangedSubview(icon("clipboard", label: "Schowek") { [weak self] in self?.onClipboard?() })
         slotRow.addArrangedSubview(icon("text.bubble", label: "Szybkie teksty") { [weak self] in self?.onSnippets?() })
         slotRow.addArrangedSubview(icon("translate", label: "Tłumacz") { [weak self] in self?.onTranslate?() })
+        slotRow.addArrangedSubview(layoutButton)
+        slotRow.setCustomSpacing(4, after: layoutButton)
         slotRow.addArrangedSubview(slots)
         for _ in 0..<3 {
             let l = UILabel()
             l.font = .systemFont(ofSize: 17)
             l.textColor = KeyStyle.barText
             l.lineBreakMode = .byTruncatingMiddle
+            l.adjustsFontSizeToFitWidth = true // long Polish words shrink a bit before they get cut
+            l.minimumScaleFactor = 0.75
             l.textAlignment = .center
             l.layer.cornerRadius = 8
             l.layer.cornerCurve = .continuous
@@ -81,7 +102,27 @@ final class SuggestionBar: UIView {
         [texts, closeTranslate].forEach { translateRow.addArrangedSubview($0) }
         translateRow.isHidden = true
 
-        for v in [slotRow, search, translateRow] as [UIView] {
+        let check = UIImageView(image: UIImage(systemName: "checkmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16)))
+        check.tintColor = .secondaryLabel
+        check.setContentHuggingPriority(.required, for: .horizontal)
+        noticeLabel.font = .systemFont(ofSize: 15)
+        noticeLabel.textColor = KeyStyle.barText
+        noticeLabel.adjustsFontSizeToFitWidth = true
+        noticeLabel.minimumScaleFactor = 0.75
+        noticeButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+        noticeButton.setTitleColor(.label, for: .normal)
+        noticeButton.backgroundColor = KeyStyle.letterKey
+        noticeButton.layer.cornerRadius = 8
+        noticeButton.layer.cornerCurve = .continuous
+        noticeButton.widthAnchor.constraint(equalToConstant: 84).isActive = true
+        noticeButton.addAction(UIAction { [weak self] _ in self?.onNoticeAction?() }, for: .touchUpInside)
+        noticeRow.spacing = 8
+        noticeRow.isLayoutMarginsRelativeArrangement = true
+        noticeRow.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 0)
+        [check, noticeLabel, noticeButton].forEach { noticeRow.addArrangedSubview($0) }
+        noticeRow.isHidden = true
+
+        for v in [slotRow, search, translateRow, noticeRow] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
             NSLayoutConstraint.activate([
@@ -108,7 +149,7 @@ final class SuggestionBar: UIView {
         b.tintColor = .secondaryLabel
         b.accessibilityLabel = label
         b.backgroundColor = KeyStyle.touchable
-        b.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        b.widthAnchor.constraint(equalToConstant: 34).isActive = true
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
     }
@@ -147,11 +188,31 @@ final class SuggestionBar: UIView {
         }
     }
 
+    private func reveal(_ row: UIView) {
+        for v in [slotRow, search, translateRow, noticeRow] as [UIView] { v.isHidden = v !== row }
+    }
+
+    /// One line instead of the suggestions, with a button when it can be taken back.
+    func showNotice(_ text: String, action: String?) {
+        let new = noticeRow.isHidden
+        reveal(noticeRow)
+        noticeLabel.text = text
+        noticeButton.setTitle(action, for: .normal)
+        noticeButton.isHidden = action == nil
+        guard new else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        noticeRow.alpha = 0
+        noticeRow.transform = CGAffineTransform(translationX: 0, y: 6)
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            self.noticeRow.alpha = 1
+            self.noticeRow.transform = .identity
+        }
+    }
+
     /// `highlighted`: the slot space will pick (autocorrect), drawn like a key.
     func show(_ texts: [String?], highlighted: Int?) {
-        slotRow.isHidden = false
-        search.isHidden = true
-        translateRow.isHidden = true
+        reveal(slotRow)
         self.texts = (0..<3).map { $0 < texts.count ? texts[$0] : nil }
         self.highlighted = highlighted
         for (l, text) in zip(slotLabels, self.texts) { l.text = text }
@@ -160,18 +221,14 @@ final class SuggestionBar: UIView {
 
     /// Translator: what is typed (small) and its translation; tapping the bar inserts the translation.
     func showTranslate(direction: String, query: String, result: String) {
-        slotRow.isHidden = true
-        search.isHidden = true
-        translateRow.isHidden = false
+        reveal(translateRow)
         translateSource.text = direction + "  " + query + "▏"
         translateResult.text = result.isEmpty ? "Pisz, tłumaczenie pojawi się tutaj" : result
         translateResult.textColor = result.isEmpty ? .tertiaryLabel : .label
     }
 
     func showSearch(query: String, emoji: [String]) {
-        slotRow.isHidden = true
-        translateRow.isHidden = true
-        search.isHidden = false
+        reveal(search)
         queryLabel.text = "🔍 " + query + "▏"
         resultsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for e in emoji {

@@ -1,14 +1,18 @@
 #!/bin/bash
 # Runs the UI tests on an iOS simulator with Klawa enabled as the first keyboard and full access on.
-# CI only (macOS). Usage: scripts/sim-test.sh <output dir> [xcodebuild -only-testing filter]
+# CI only (macOS). Usage: scripts/sim-test.sh <output dir> [test class or class/test ...]
 set -euo pipefail
 OUT=$1
-FILTER=${2:-}
-RUNTIME=${RUNTIME:-iOS27.2}
-DEVICE=${DEVICE:-iPhone 15 Pro Max}
+shift
+FILTER=()
+for t in "$@"; do FILTER+=("-only-testing:KlawaUITests/$t"); done
+RUNTIME=${RUNTIME:-iOS26.5}
+DEVICE=${DEVICE:-iPhone 17 Pro Max}
 APP_ID=com.exdede.klawa
 mkdir -p "$OUT"
 
+# the app itself stays upright; here it turns so the keyboard can be seen sideways
+sed -i '' 's/\[UIInterfaceOrientationPortrait\]/[UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft]/' project.yml
 xcodegen generate -q
 xcodebuild -project Klawa.xcodeproj -scheme KlawaUITests -configuration Debug -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim ARCHS=arm64 \
@@ -32,7 +36,7 @@ sim defaults read .GlobalPreferences AppleKeyboards
 
 STATUS=0
 xcodebuild -project Klawa.xcodeproj -scheme KlawaUITests -derivedDataPath build-sim \
-  -destination "id=$UDID" -resultBundlePath "$OUT/result.xcresult" ${FILTER:+-only-testing:"$FILTER"} \
+  -destination "id=$UDID" -resultBundlePath "$OUT/result.xcresult" ${FILTER[@]+"${FILTER[@]}"} \
   test-without-building >"$OUT/test.log" 2>&1 || STATUS=$?
 grep -E "^KEYBOARD |error:|Test Case.*(passed|failed)|\*\* TEST" "$OUT/test.log" || true
 mkdir -p "$OUT/shots"

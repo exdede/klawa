@@ -13,6 +13,9 @@ public final class Lexicon {
 
     private let folded: [String]
     private let entries: [Entry]
+    /// `logp` and language of each entry again, side by side, for quick scans
+    private let logps: [Float]
+    private let isEnglish: [Bool]
     /// cumulative relative frequency per language, `count + 1` long, in folded order
     private let cumulative: [LanguageMode: [Double]]
 
@@ -37,6 +40,8 @@ public final class Lexicon {
         }
         self.folded = order.map { folded[$0] }
         entries = order.map { Entry(word: words[$0], language: languages[$0], logp: Float(log(counts[$0] / totals[languages[$0]]!))) }
+        logps = entries.map(\.logp)
+        isEnglish = entries.map { $0.language == .en }
         var cumulative: [LanguageMode: [Double]] = [:]
         for language in LanguageMode.allCases {
             var sum = 0.0
@@ -55,6 +60,7 @@ public final class Lexicon {
 
     /// Lowercase, Polish letters to base letters, apostrophes removed: what the keys spell.
     public static func fold(_ s: String) -> String {
+        if s.utf8.allSatisfy({ $0 >= 97 && $0 <= 122 }) { return s } // plain a-z, by far the most common
         var out = ""
         for c in s.lowercased() {
             switch c {
@@ -95,8 +101,25 @@ public final class Lexicon {
         return entries[lo..<hi]
     }
 
-    func items(in range: Range<Int>) -> Zip2Sequence<ArraySlice<String>, ArraySlice<Entry>> {
-        zip(folded[range], entries[range])
+    /// The `count` most frequent entries in the range, with words of the other language counted lower by `penalty`.
+    /// Looks only at numbers, so even the 20 000 words on "p" take a fraction of a millisecond.
+    func top(_ count: Int, in range: Range<Int>, language: LanguageMode, penalty: Float) -> [Entry] {
+        var best: [(score: Float, index: Int)] = []
+        best.reserveCapacity(2 * count)
+        var bar = -Float.infinity
+        func cut() {
+            best.sort { $0.score > $1.score }
+            best.removeLast(max(0, best.count - count))
+            if best.count == count { bar = best[count - 1].score }
+        }
+        for i in range {
+            let score = logps[i] - (isEnglish[i] == (language == .en) ? 0 : penalty)
+            guard score > bar else { continue }
+            best.append((score, i))
+            if best.count == 2 * count { cut() }
+        }
+        cut()
+        return best.map { entries[$0.index] }
     }
 
     /// True when the word exists as typed (case-insensitive, Polish letters must match).

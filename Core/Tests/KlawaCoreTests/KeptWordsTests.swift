@@ -87,7 +87,7 @@ final class DecisionTests: XCTestCase {
 
     func fix(_ typed: String, _ language: LanguageMode = .pl, user: UserWords = UserWords(), kept: KeptWords = KeptWords(),
              rules: [String: String] = [:], names: [String] = []) -> String? {
-        s.suggest(typed: typed, previous: nil, language: language, user: user, kept: kept, rules: rules, names: names).autocorrect
+        s.suggest(typed: typed, previous: nil, language: language, user: user, kept: kept, rules: rules, names: NameList(names)).autocorrect
     }
 
     func testKeptWordIsNotCorrectedButStillSuggested() {
@@ -103,6 +103,16 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(fix("ill", kept: kept), "I'll")
     }
 
+    func testTypingAWordOftenDoesNotSwitchItsCorrectionOff() {
+        var user = UserWords()
+        user.learn("ill", after: nil, times: 9) // e.g. typed in a field without autocorrect
+        XCTAssertEqual(fix("ill", user: user), "I'll")
+        user.learn("skibidi", after: nil, times: 3)
+        user.learn("ona", after: nil, times: 3)
+        XCTAssertEqual(s.correctedLearnedWords(user).map { "\($0.typed)>\($0.corrected)" }, ["ill>I'll"])
+        XCTAssertEqual(s.learnedWords(user).map(\.word), ["ill", "skibidi"])
+    }
+
     func testOwnReplacements() {
         XCTAssertEqual(fix("zw", rules: ["zw": "zaraz wracam"]), "zaraz wracam")
         XCTAssertEqual(fix("Zw", rules: ["zw": "zaraz wracam"]), "Zaraz wracam")
@@ -116,7 +126,7 @@ final class DecisionTests: XCTestCase {
     func testContactNamesStay() {
         XCTAssertEqual(fix("onna"), "ona")
         XCTAssertNil(fix("onna", names: ["Onna"]))
-        XCTAssertTrue(s.suggest(typed: "onn", previous: nil, language: .pl, user: UserWords(), names: ["Onna"]).words.contains("Onna"))
+        XCTAssertTrue(s.suggest(typed: "onn", previous: nil, language: .pl, user: UserWords(), names: NameList(["Onna"])).words.contains("Onna"))
     }
 
     func testKeptBeatsEnglishI() {

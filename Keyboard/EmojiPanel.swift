@@ -34,6 +34,11 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         "Travel": "🚗", "Activities": "⚽", "Objects": "💡", "Symbols": "❤️", "Flags": "🏳️",
     ]
 
+    private static let titles = [
+        "Recent": "Ostatnio używane", "Smileys": "Buźki", "People": "Ludzie", "Animals": "Zwierzęta i przyroda", "Food": "Jedzenie",
+        "Travel": "Podróże i miejsca", "Activities": "Aktywności", "Objects": "Przedmioty", "Symbols": "Symbole", "Flags": "Flagi",
+    ]
+
     private let groups: [EmojiGroup]
     private let collection: UICollectionView
 
@@ -148,7 +153,7 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
 
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> UICollectionReusableView {
         let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: "h", for: indexPath) as! EmojiHeader
-        header.label.text = groups[indexPath.section].name.uppercased()
+        header.label.text = Self.titles[groups[indexPath.section].name] ?? groups[indexPath.section].name
         return header
     }
 

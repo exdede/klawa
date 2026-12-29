@@ -1,5 +1,8 @@
 public enum LayoutName: String, CaseIterable {
     case qwerty, colemak
+
+    public var next: LayoutName { self == .qwerty ? .colemak : .qwerty }
+    public var title: String { self == .qwerty ? "QWERTY" : "Colemak" }
 }
 
 public enum Page {

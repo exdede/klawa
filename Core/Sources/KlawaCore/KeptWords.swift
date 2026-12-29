@@ -29,6 +29,8 @@ public struct KeptWords: Codable, Equatable {
 
     public func blocks(_ word: String) -> Bool { (entries[word.lowercased()]?.undone ?? 0) >= Self.undosToKeep }
 
+    public func entry(_ word: String) -> Entry? { entries[word.lowercased()] }
+
     /// Kept words, newest first.
     public var blocked: [Entry] {
         entries.values.filter { $0.undone >= Self.undosToKeep }.sorted { ($1.date, $0.typed) < ($0.date, $1.typed) }
