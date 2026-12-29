@@ -1,6 +1,6 @@
 # Klawa — status and next version
 
-Updated: 2026-11-25. Read with the spec: `docs/superpowers/specs/2026-11-24-iphone-keyboard-design.md`.
+Updated: 2026-12-30. Read with the spec: `docs/superpowers/specs/2026-11-24-iphone-keyboard-design.md`.
 
 ## Where we are
 
@@ -59,6 +59,31 @@ Updated: 2026-11-25. Read with the spec: `docs/superpowers/specs/2026-11-24-ipho
   **All 12 built 2026-11-25 night** (CI SDK: Xcode 26.6, iOS SDK 26.5). Not yet tested on the phone.
   Look (item 7) is a guess: margins 6, letters 23 regular, rounder keys, lighter function keys
   (`KeyStyle`, marked shortcut) until the owner sends screenshots of Apple's keyboard and Klawa.
+
+## Batch 2026-12-30 (branch `feat/2026-12-30-keyboard`, not yet on the owner's phone)
+
+Owner's three points:
+
+1. **Keyboard switches to Apple's in login fields.** Three separate causes: secure (password) fields and login fields under
+   password AutoFill are forced to Apple's keyboard by iOS; fields with `keyboardType = .asciiCapable` were ours to fix
+   (`IsASCIICapable` was false). `UITests/FieldTests.swift` shows which keyboard each kind of field gets.
+2. **Layout switch in the bar** (`Keyboard/LayoutButton.swift`), three drafts until the owner picks one; the space bar names
+   the new layout for a moment.
+3. **Kept words** (`KeptWords` in Core, list in the app). One undo used to be enough to switch correcting off, and so did
+   typing a word twice in a field without autocorrect. Now: two undos in a row, a notice with "Cofnij" when it happens.
+
+**The owner decides what gets deleted from any word list.** Never remove words from `words.txt`, learned words or kept words
+on our own; offer a list to pick from (that is why `App/typos.txt` exists and nothing in it is marked at first).
+
+Also: own replacements + iOS Text Replacement, names from Contacts are not corrected, suggestions no longer scan every word
+on a letter, no correcting of nicknames/links/half words, "hej :)" keeps its space, dates are not sums, dark keyboard in
+apps that ask for it, lower keys in landscape, VoiceOver labels, expiry notice on the last day of the 7-day signature.
+
+CI now runs the keyboard in a simulator: `scripts/sim-test.sh` (types on it, takes screenshots), `scripts/ci.sh` waits for a
+run and downloads them to `sim-out/`.
+
+Ideas for later, not started: export/import of all words and settings to a file (a reinstall that changes the bundle ID
+loses them), kept words per language, a counter of how often each correction is undone.
 
 ## Next steps, in order
 

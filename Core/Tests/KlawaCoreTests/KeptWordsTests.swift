@@ -70,14 +70,13 @@ final class UserWordsForgetTests: XCTestCase {
         XCTAssertEqual(u.next["be"], ["fine": 1])
     }
 
-    func testTrimKeepsMostUsedAndBoundsPairs() {
+    func testOnlyWordsSeenOnceAreEverDropped() {
         var u = UserWords()
-        u.learn("ważne", after: "bardzo", times: 5)
-        for i in 0..<4000 { u.learn("w\(i)", after: "p\(i)") }
-        XCTAssertTrue(u.knows("ważne"))
-        XCTAssertLessThanOrEqual(u.counts.count, 3000)
-        XCTAssertLessThanOrEqual(u.next.count, 3000)
-        XCTAssertEqual(u.next["bardzo"], ["ważne": 5])
+        for i in 0..<3500 { u.learn("ważne\(i)", after: "bardzo\(i)", times: 2) }
+        for i in 0..<7000 { u.learn("w\(i)", after: "p\(i)") }
+        XCTAssertLessThanOrEqual(u.counts.count, 10_000)
+        XCTAssertLessThanOrEqual(u.next.count, 10_000)
+        XCTAssertTrue((0..<3500).allSatisfy { u.knows("ważne\($0)") && u.next["bardzo\($0)"] == ["ważne\($0)": 2] })
     }
 }
 

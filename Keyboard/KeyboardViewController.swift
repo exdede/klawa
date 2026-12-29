@@ -161,7 +161,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        saveUserWords()
+        saveUserWords(now: true)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -177,7 +177,9 @@ final class KeyboardViewController: UIInputViewController {
         putBack = nil
         notice = nil
         spaceFlash = nil
+        let saved = clipboard
         clipboard.expire(now: Date())
+        if clipboard != saved { saveClipboard() } // gone from the phone's storage too, not only from the list
         captureClipboard()
         state = KeyboardState()
         lastKeyboardType = textDocumentProxy.keyboardType
@@ -310,7 +312,10 @@ final class KeyboardViewController: UIInputViewController {
         return !content.contains(type)
     }
 
-    private func saveUserWords() {
+    private static let saveQueue = DispatchQueue(label: "klawa.words")
+
+    /// `now`: the keyboard is closing, so wait for it; otherwise typing must not.
+    private func saveUserWords(now: Bool = false) {
         guard !unsavedWords.isEmpty else { return }
         if WordStore.userRevision != userRevision { // the app deleted words meanwhile: keep them deleted
             var stored = WordStore.userWords
@@ -318,8 +323,13 @@ final class KeyboardViewController: UIInputViewController {
             userWords = stored
             userRevision = WordStore.userRevision
         }
-        WordStore.userWords = userWords
         unsavedWords = []
+        let words = userWords
+        if now {
+            Self.saveQueue.sync { WordStore.userWords = words }
+        } else {
+            Self.saveQueue.async { WordStore.userWords = words }
+        }
     }
 
     private func learn(_ word: String, after previous: String?, times: Int = 1) {

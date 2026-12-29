@@ -47,12 +47,15 @@ public struct UserWords: Codable, Equatable {
         }
         counts[w, default: 0] += times
         if let p = previous?.lowercased(), !p.isEmpty { next[p, default: [:]][w, default: 0] += times }
-        if counts.count > 3000 {
-            counts = Self.keepTop(counts, 2000) { $0 }
+        // Only leftovers go: words and pairs seen once. What was used twice or more is the owner's to delete.
+        if counts.count > Self.limit {
+            counts = counts.filter { $0.value > 1 || $0.key == w }
             rebuildIndex()
         }
-        if next.count > 3000 { next = Self.keepTop(next, 2000) { $0.values.reduce(0, +) } }
+        if next.count > Self.limit { next = next.filter { $0.value.values.reduce(0, +) > 1 } }
     }
+
+    static let limit = 10_000
 
     public func knows(_ word: String) -> Bool { (counts[word.lowercased()] ?? 0) >= 2 }
 
@@ -65,11 +68,6 @@ public struct UserWords: Codable, Equatable {
             next[p]![w] = nil
             if next[p]!.isEmpty { next[p] = nil }
         }
-    }
-
-    private static func keepTop<V>(_ d: [String: V], _ n: Int, by uses: (V) -> Int) -> [String: V] {
-        let top = d.sorted { (uses($0.value), $1.key) > (uses($1.value), $0.key) }.prefix(n)
-        return Dictionary(uniqueKeysWithValues: top.map { ($0.key, $0.value) })
     }
 }
 
