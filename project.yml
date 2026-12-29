@@ -58,8 +58,25 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.exdede.klawa.keyboard
     dependencies:
       - package: KlawaCore
+  KlawaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.exdede.klawa.uitests
+    dependencies:
+      - target: Klawa
 schemes:
   Klawa:
     build:
       targets:
         Klawa: all
+  KlawaUITests:
+    build:
+      targets:
+        Klawa: all
+        KlawaUITests: [test]
+    test:
+      targets: [KlawaUITests]

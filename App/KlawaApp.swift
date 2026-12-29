@@ -5,7 +5,13 @@ import Translation
 @main
 struct KlawaApp: App {
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup {
+            #if DEBUG
+            if let scenario = FieldTestView.requested { FieldTestView(scenario: scenario) } else { ContentView() }
+            #else
+            ContentView()
+            #endif
+        }
     }
 }
 

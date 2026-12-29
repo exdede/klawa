@@ -32,9 +32,9 @@ final class SuggestionBar: UIView {
         backgroundColor = KeyStyle.touchable
         slots.distribution = .fillEqually
         slots.spacing = 4
-        slotRow.addArrangedSubview(icon("clipboard") { [weak self] in self?.onClipboard?() })
-        slotRow.addArrangedSubview(icon("text.bubble") { [weak self] in self?.onSnippets?() })
-        slotRow.addArrangedSubview(icon("translate") { [weak self] in self?.onTranslate?() })
+        slotRow.addArrangedSubview(icon("clipboard", label: "Schowek") { [weak self] in self?.onClipboard?() })
+        slotRow.addArrangedSubview(icon("text.bubble", label: "Szybkie teksty") { [weak self] in self?.onSnippets?() })
+        slotRow.addArrangedSubview(icon("translate", label: "Tłumacz") { [weak self] in self?.onTranslate?() })
         slotRow.addArrangedSubview(slots)
         for _ in 0..<3 {
             let l = UILabel()
@@ -102,10 +102,11 @@ final class SuggestionBar: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private func icon(_ symbol: String, action: @escaping () -> Void) -> UIButton {
+    private func icon(_ symbol: String, label: String, action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setImage(UIImage(systemName: symbol), for: .normal)
         b.tintColor = .secondaryLabel
+        b.accessibilityLabel = label
         b.backgroundColor = KeyStyle.touchable
         b.widthAnchor.constraint(equalToConstant: 36).isActive = true
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
