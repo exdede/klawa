@@ -67,7 +67,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
-      - run: sed -i '' "s/IsASCIICapable: .*/IsASCIICapable: ${{ matrix.ascii }}/" project.yml
+      - run: |
+          sed -i '' "s/IsASCIICapable: .*/IsASCIICapable: ${{ matrix.ascii }}/" project.yml
       - run: scripts/sim-test.sh sim-out
         timeout-minutes: 30
       - uses: actions/upload-artifact@v4
