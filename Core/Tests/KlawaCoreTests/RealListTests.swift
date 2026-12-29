@@ -55,7 +55,7 @@ final class RealListTests: XCTestCase {
             Self.suggester.suggest(typed: typed, previous: previous, language: language, user: UserWords()).words
         }
         XCTAssertTrue(words("dzięku").contains("dziękuję"))
-        XCTAssertTrue(words("św").allSatisfy { $0.hasPrefix("św") })
+        XCTAssertTrue(words("św").allSatisfy { $0.hasPrefix("św") }, "\(words("św"))")
         XCTAssertTrue(words("beca", .en).contains("because"))
         for p in ["p", "z", "s", "n", "w"] { XCTAssertEqual(words(p).count, 3, p) }
     }
