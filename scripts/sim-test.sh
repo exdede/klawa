@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 sed -i '' 's/\[UIInterfaceOrientationPortrait\]/[UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft]/' project.yml
 xcodegen generate -q
 xcodebuild -project Klawa.xcodeproj -scheme KlawaUITests -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim ARCHS=arm64 \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim ARCHS="$(uname -m)" \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO -quiet build-for-testing
 
 UDID=$(xcrun simctl create Klawa "$DEVICE" "$RUNTIME")

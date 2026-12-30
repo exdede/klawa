@@ -13,17 +13,14 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  core:
-    runs-on: ubuntu-latest # plain Swift, no Mac needed; Macs are scarce
+  ipa:
+    runs-on: ${{ vars.MAC || 'macos-26-intel' }} # Intel: Apple Silicon ones were often all taken (30.12)
     steps:
       - uses: actions/checkout@v4
+
+      # needs a Mac: NSDataDetector does not exist on Linux
       - name: Test KlawaCore
         run: swift test --package-path Core -c release
-
-  ipa:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
 
       - name: Tools
         run: brew install xcodegen ldid && xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
@@ -58,7 +55,7 @@ jobs:
   # simulators sometimes fail on their own.
   sim:
     name: sim ${{ matrix.name }}
-    runs-on: macos-26
+    runs-on: ${{ vars.MAC || 'macos-26-intel' }}
     strategy:
       fail-fast: false
       matrix:
@@ -82,7 +79,7 @@ jobs:
           path: sim-out
 
   publish:
-    needs: [core, ipa]
+    needs: ipa
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
