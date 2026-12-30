@@ -481,7 +481,7 @@ final class KeyboardViewController: UIInputViewController {
         bar.show(slotActions.map { action -> String? in
             switch action {
             case .word(let w)?: return w
-            case .keepTyped(let t)?: return "“\(t)”"
+            case .keepTyped(let t)?: return languageMode == .pl ? "„\(t)”" : "“\(t)”"
             case .emoji(let e)?: return e
             case .math?, .paste?, nil: return nil
             }

@@ -56,6 +56,17 @@ enum KlawaSetup {
         sleep(1)
         shot()
         print("SETUP full access: \(access.value ?? "?")")
+
+        guard ProcessInfo.processInfo.environment["AUTOFILL"] == "off" else { return }
+        settings.terminate()
+        settings.launch()
+        for label in ["General", "AutoFill"] { tap(label) }
+        let fill = settings.switches.matching(NSPredicate(format: "label CONTAINS 'Passwords'")).firstMatch
+        XCTAssertTrue(fill.waitForExistence(timeout: 10), settings.debugDescription)
+        if fill.value as? String == "1" { fill.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        sleep(2)
+        shot()
+        print("SETUP AutoFill: \(fill.value ?? "?")")
     }
 
     /// Light or dark for the whole simulator. scripts/sim-test.sh reads the file on the Mac and deletes it when done.

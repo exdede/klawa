@@ -12,7 +12,7 @@ APP_ID=com.exdede.klawa
 mkdir -p "$OUT"
 
 # the app itself stays upright; here it turns so the keyboard can be seen sideways
-sed -i '' 's/\[UIInterfaceOrientationPortrait\]/[UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft]/' project.yml
+sed -i '' 's/\[UIInterfaceOrientationPortrait\]/[UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]/' project.yml
 xcodegen generate -q
 xcodebuild -project Klawa.xcodeproj -scheme KlawaUITests -configuration Debug -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim ARCHS="$(uname -m)" \

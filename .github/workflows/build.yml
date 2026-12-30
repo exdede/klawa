@@ -61,17 +61,16 @@ jobs:
       matrix:
         include:
           # one Mac runs everything: five at a time often never got a machine
-          - { name: all, tests: "", ascii: "true" }
-          # how it was before 30.12, to compare the login fields
-          - { name: before, tests: "FieldTests", ascii: "false" }
+          - { name: all, tests: "" }
+          # the login fields once more with password AutoFill switched off in Settings
+          - { name: no-autofill, tests: "FieldTests", autofill: "off" }
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
-      - name: Set IsASCIICapable
-        run: |
-          sed -i '' "s/IsASCIICapable: .*/IsASCIICapable: ${{ matrix.ascii }}/" project.yml
       - run: scripts/sim-test.sh sim-out ${{ matrix.tests }}
         timeout-minutes: 45
+        env:
+          TEST_RUNNER_AUTOFILL: ${{ matrix.autofill }} # xcodebuild hands it to the tests as AUTOFILL
       - uses: actions/upload-artifact@v4
         if: always()
         with:

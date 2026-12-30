@@ -4,11 +4,10 @@ import UIKit
 import WebKit
 import KlawaCore
 
-/// `-seed`: example words for the screenshots. `-look <name>`: which draft of the layout button to draw.
+/// `-seed`: example words for the screenshots. `-layout`, `-reset`, `-en`: a known starting point for a test.
 enum DemoData {
     static func seedIfAsked() {
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-look"), i + 1 < args.count { WordStore.defaults.set(args[i + 1], forKey: "layoutButtonLook") }
         if let i = args.firstIndex(of: "-layout"), i + 1 < args.count { WordStore.defaults.set(args[i + 1], forKey: SettingsKey.layout) }
         if args.contains("-reset") {
             WordStore.kept = KeptWords()

@@ -52,7 +52,7 @@ struct ContentView: View {
                 } header: {
                     Text("Ustawienia")
                 } footer: {
-                    Text("Zmiany działają od następnego otwarcia klawiatury. Układ zmienisz też przyciskiem Q C na pasku nad klawiszami.")
+                    Text("Zmiany działają od następnego otwarcia klawiatury. Układ zmienisz też suwakiem Q C na pasku nad klawiszami.")
                 }
                 Section {
                     NavigationLink { KeptWordsView() } label: { LabeledContent("Niepoprawiane słowa", value: "\(counts.kept)") }

@@ -30,13 +30,7 @@ final class SuggestionBar: UIView {
     private let queryLabel = UILabel()
     private let results = UIScrollView()
     private let resultsStack = UIStackView()
-    private lazy var layoutButton: LayoutButton = {
-        var look = LayoutButton.Look.toggle
-        #if DEBUG
-        look = WordStore.defaults.string(forKey: "layoutButtonLook").flatMap(LayoutButton.Look.init(rawValue:)) ?? look
-        #endif
-        return LayoutButton(look: look) { [weak self] in self?.onLayout?() }
-    }()
+    private lazy var layoutButton: LayoutButton = LayoutButton { [weak self] in self?.onLayout?() }
     private let noticeRow = UIStackView()
     private let noticeLabel = UILabel()
     private let noticeButton = UIButton(type: .system)
@@ -51,7 +45,10 @@ final class SuggestionBar: UIView {
         slots.spacing = 4
         slotRow.addArrangedSubview(icon("clipboard", label: "Schowek") { [weak self] in self?.onClipboard?() })
         slotRow.addArrangedSubview(icon("text.bubble", label: "Szybkie teksty") { [weak self] in self?.onSnippets?() })
-        slotRow.addArrangedSubview(icon("translate", label: "Tłumacz") { [weak self] in self?.onTranslate?() })
+        let translate = icon("translate", label: "Tłumacz") { [weak self] in self?.onTranslate?() }
+        translate.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 15), forImageIn: .normal) // the widest symbol
+        slotRow.addArrangedSubview(translate)
+        slotRow.setCustomSpacing(4, after: translate)
         slotRow.addArrangedSubview(layoutButton)
         slotRow.setCustomSpacing(4, after: layoutButton)
         slotRow.addArrangedSubview(slots)
@@ -104,7 +101,9 @@ final class SuggestionBar: UIView {
 
         let check = UIImageView(image: UIImage(systemName: "checkmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16)))
         check.tintColor = .secondaryLabel
+        check.contentMode = .center
         check.setContentHuggingPriority(.required, for: .horizontal)
+        check.setContentCompressionResistancePriority(.required, for: .horizontal)
         noticeLabel.font = .systemFont(ofSize: 15)
         noticeLabel.textColor = KeyStyle.barText
         noticeLabel.adjustsFontSizeToFitWidth = true

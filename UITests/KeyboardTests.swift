@@ -75,6 +75,7 @@ final class KeyboardTests: XCTestCase {
         open(["-fieldTest", "plain", "-reset", "-layout", "qwerty"])
         let e = element("e").frame
         element("Układ klawiszy").tap()
+        sleep(1)
         shot("layout-colemak")
         XCTAssertNotEqual(element("e").frame.minY, e.minY) // e is on the home row in Colemak
         type("kot ")
@@ -92,20 +93,19 @@ final class KeyboardTests: XCTestCase {
     }
 
     func testLooks() {
-        for look in ["toggle", "keycap", "symbol"] {
-            for dark in [false, true] {
-                KlawaSetup.appearance(dark: dark)
-                open(["-fieldTest", "plain", "-reset", "-layout", "qwerty", "-look", look])
-                type("dzi")
-                shot("look-\(look)-\(dark ? "dark" : "light")")
-            }
+        for dark in [false, true] {
+            KlawaSetup.appearance(dark: dark)
+            open(["-fieldTest", "plain", "-reset", "-layout", "qwerty"])
+            type("dzi")
+            shot("look-\(dark ? "dark" : "light")")
         }
         KlawaSetup.appearance(dark: false)
-        open(["-fieldTest", "dark", "-reset", "-look", "toggle"])
+        open(["-fieldTest", "dark", "-reset"])
         shot("app-asks-for-dark")
         open(["-fieldTest", "plain", "-reset"])
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
+        XCTAssertGreaterThan(app.frame.width, app.frame.height, "the test app did not turn")
         shot("landscape")
     }
 
