@@ -124,7 +124,7 @@ Po pierwszym otwarciu klawiatury słownik ładuje się ok. pół sekundy, potem 
 - [ ] Apka Klawa → Niepoprawiane słowa: są tam słowa zapamiętane wcześniej. „Poprawiaj” przy słowie zdejmuje je z listy, po otwarciu klawiatury znów jest poprawiane.
 - [ ] Apka → Zamiany: dodaj `zw` → `zaraz wracam`, w klawiaturze wpisz `zw` i spację.
 - [ ] Apka → Literówki w słowniku: zaznacz `teh`, w klawiaturze `teh` zmienia się na `the`. Bez zaznaczenia zostaje.
-- [ ] Login w kilku apkach i na stronach: gdzie jest Klawa, a gdzie klawiatura Apple? Hasło, i login obok hasła, zawsze mają klawiaturę Apple (tak decyduje iOS). Inne pola powinny mieć Klawę.
+- [ ] Login w kilku apkach i na stronach: gdzie jest Klawa, a gdzie klawiatura Apple? Hasło zawsze ma klawiaturę Apple. Login obok hasła też, dopóki w Ustawieniach (Ogólne → autouzupełnianie i hasła) włączone jest wypełnianie haseł; po wyłączeniu powinna tam być Klawa. Inne pola powinny mieć Klawę.
 - [ ] Spacja wpisana ręcznie zostaje przed każdym znakiem: `hej :)`, `wersja .3`, `plik .env`. Po słowie stukniętym w pasku kropka dalej przykleja się do słowa. `@nick` i adresy stron nie są poprawiane.
 - [ ] Data `2026-12-30` nie pokazuje wyniku odejmowania.
 - [ ] Telefon poziomo: niższe klawisze, widać pole tekstowe.

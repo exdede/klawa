@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: ${{ vars.MAC || 'macos-26-intel' }} # Intel: Apple Silicon ones were often all taken (30.12)
+    runs-on: ${{ vars.MAC || 'macos-26' }} # set the variable MAC to macos-26-intel when these are all taken
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +55,7 @@ jobs:
   # simulators sometimes fail on their own.
   sim:
     name: sim ${{ matrix.name }}
-    runs-on: ${{ vars.MAC || 'macos-26-intel' }}
+    runs-on: ${{ vars.MAC || 'macos-26' }}
     strategy:
       fail-fast: false
       matrix:
