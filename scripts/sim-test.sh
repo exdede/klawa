@@ -27,23 +27,32 @@ sim() { xcrun simctl spawn "$UDID" "$@"; }
 sim defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 sim defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true
 
+# a test asks for light or dark by writing the word to this file (UITests/Setup.swift); XCUIDevice.appearance does nothing here
+rm -f /tmp/klawa-appearance
+( while true; do
+    if [ -s /tmp/klawa-appearance ]; then xcrun simctl ui "$UDID" appearance "$(cat /tmp/klawa-appearance)"; rm -f /tmp/klawa-appearance; fi
+    sleep 0.3
+  done ) &
+WATCHER=$!
+trap 'kill $WATCHER' EXIT
+
 STATUS=0
 xcodebuild -project Klawa.xcodeproj -scheme KlawaUITests -derivedDataPath build-sim \
   -destination "id=$UDID" -resultBundlePath "$OUT/result.xcresult" ${FILTER[@]+"${FILTER[@]}"} \
   test-without-building >"$OUT/test.log" 2>&1 || STATUS=$?
-grep -E "^KEYBOARD |error:|Test Case.*(passed|failed)|\*\* TEST" "$OUT/test.log" || true
+grep -E "^KEYBOARD |^SETUP |error:|Test Case.*(passed|failed)|\*\* TEST" "$OUT/test.log" || true
 mkdir -p "$OUT/shots"
 xcrun xcresulttool export attachments --path "$OUT/result.xcresult" --output-path "$OUT/shots" || true
 # export names files by UUID; the manifest has the names given in the tests
 python3 - "$OUT/shots" <<'PY'
-import json, os, sys
+import json, os, re, sys
 d = sys.argv[1]
 m = os.path.join(d, "manifest.json")
 if os.path.exists(m):
     for test in json.load(open(m)):
         for a in test["attachments"]:
             old, name = os.path.join(d, a["exportedFileName"]), a.get("suggestedHumanReadableName", "")
-            stem = name.split("_0_")[0]
+            stem = re.sub(r"[^\w. -]+", "_", name.split("_0_")[0]) # quotes in a name make the artifact upload fail
             if os.path.exists(old) and stem: os.rename(old, os.path.join(d, stem + os.path.splitext(old)[1]))
 PY
 rm -rf "$OUT/result.xcresult"

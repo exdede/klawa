@@ -7,38 +7,70 @@ enum KlawaSetup {
     static func enable(_ test: XCTestCase) {
         guard !done else { return }
         done = true
-        let app = XCUIApplication()
-        app.launchArguments = ["-fieldTest", "openSettings"]
-        app.launch()
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 30), "Settings did not open")
-        func shot(_ name: String) {
+        settings.launch()
+        var step = 0
+
+        func shot() {
+            step += 1
             let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            a.name = name
+            a.name = "setup-\(step)"
             a.lifetime = .keepAlways
             test.add(a)
         }
-        let row = settings.staticTexts["Keyboards"].firstMatch
-        if !row.waitForExistence(timeout: 15) { settings.swipeUp() }
-        shot("setup-1-app-page")
-        XCTAssertTrue(row.waitForExistence(timeout: 5), settings.debugDescription)
-        row.tap()
-        for name in ["Klawa", "Allow Full Access"] {
-            let toggle = settings.switches[name].firstMatch
-            XCTAssertTrue(toggle.waitForExistence(timeout: 10), settings.debugDescription)
-            if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
-            let allow = settings.alerts.buttons["Allow"].firstMatch
-            if name != "Klawa", allow.waitForExistence(timeout: 5) { allow.tap() }
+        /// The row (not the page title) whose label starts with this text; scrolls down to find it.
+        func find(_ label: String, tries: Int = 8) -> XCUIElement? {
+            let p = NSPredicate(format: "label BEGINSWITH %@", label)
+            for i in 0..<tries {
+                for q in [settings.cells.staticTexts, settings.cells.buttons, settings.buttons, settings.cells, settings.staticTexts] {
+                    let e = q.matching(p).firstMatch
+                    if e.exists, e.isHittable { return e }
+                }
+                if i < 3 { sleep(1) } else { settings.swipeUp(velocity: .slow) }
+            }
+            return nil
         }
+        func tap(_ label: String) {
+            guard let row = find(label) else {
+                shot()
+                print("SETUP no row \(label)")
+                XCTFail("no row \(label)\n" + settings.debugDescription)
+                return
+            }
+            row.tap()
+            sleep(1)
+            shot()
+        }
+
+        for label in ["General", "Keyboard", "Keyboards"] { tap(label) }
+        if find("Klawa", tries: 2) == nil {
+            tap("Add New Keyboard")
+            tap("Klawa")
+        }
+        tap("Klawa")
+        let access = settings.switches["Allow Full Access"].firstMatch
+        XCTAssertTrue(access.waitForExistence(timeout: 10), settings.debugDescription)
+        if access.value as? String != "1" { access.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        let allow = settings.alerts.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
         sleep(1)
-        shot("setup-2-keyboards")
+        shot()
+        print("SETUP full access: \(access.value ?? "?")")
+    }
+
+    /// Light or dark for the whole simulator. scripts/sim-test.sh reads the file on the Mac and deletes it when done.
+    static func appearance(dark: Bool) {
+        let file = "/tmp/klawa-appearance"
+        try? (dark ? "dark" : "light").write(toFile: file, atomically: true, encoding: .utf8)
+        for _ in 0..<50 where FileManager.default.fileExists(atPath: file) { usleep(200_000) }
+        sleep(1)
     }
 
     /// From Apple's keyboard to Klawa with the globe key. False when Klawa cannot be reached in this field.
     static func switchToKlawa(_ app: XCUIApplication) -> Bool {
         let klawa = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Schowek'")).firstMatch
         if klawa.waitForExistence(timeout: 3) { return true }
-        for _ in 0..<3 {
+        for _ in 0..<4 {
             let globe = app.buttons.matching(NSPredicate(format: "label IN {'Next keyboard', 'Emoji'} OR identifier == 'globe'")).firstMatch
             guard globe.exists else { return false }
             globe.tap()

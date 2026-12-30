@@ -12,6 +12,6 @@ PICK=".jobs[] | select(.name | contains(\"${1:-}\"))"
 until [ "$(gh run view "$RUN" --json jobs --jq "[$PICK] | length > 0 and all(.status == \"completed\")")" = true ]; do sleep 10; done
 gh run view "$RUN" --json jobs --jq "$PICK | [.databaseId, .conclusion, .name] | @tsv" | while IFS=$'\t' read -r id result name; do
   echo "== $name: $result"
-  gh api "repos/{owner}/{repo}/actions/jobs/$id/logs" 2>/dev/null | cut -c30- | grep -E "error:|SPEED|^KEYBOARD |Executed [0-9]+ tests" | sort -u | head -25
+  gh api "repos/{owner}/{repo}/actions/jobs/$id/logs" 2>/dev/null | cut -c30- | grep -E "error:|SPEED|^KEYBOARD |^SETUP |Executed [0-9]+ tests" | sort -u | head -25
   case $name in sim*) d=sim-out/${name#sim }; rm -rf "$d"; gh run download "$RUN" -n "sim-${name#sim }" -D "$d" 2>/dev/null; ls "$d/shots" 2>/dev/null | tr '\n' ' '; echo;; esac
 done

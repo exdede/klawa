@@ -82,7 +82,7 @@ struct ContentView: View {
                 Section("Status") {
                     LabeledContent("Wspólny folder", value: AppGroup.containerURL == nil ? "BRAK" : "ok")
                     if let expires = AppGroup.expires {
-                        LabeledContent("Działa do", value: expires.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))
+                        LabeledContent("Działa do", value: expires.formatted(.dateTime.weekday(.wide).day().month().hour().minute().locale(Locale(identifier: "pl"))))
                     }
                 }
             }

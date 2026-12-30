@@ -8,7 +8,7 @@ final class KeyboardTests: XCTestCase {
 
     override func tearDown() {
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
+        KlawaSetup.appearance(dark: false)
     }
 
     private func open(_ args: [String], field: Bool = true) {
@@ -94,13 +94,13 @@ final class KeyboardTests: XCTestCase {
     func testLooks() {
         for look in ["toggle", "keycap", "symbol"] {
             for dark in [false, true] {
-                XCUIDevice.shared.appearance = dark ? .dark : .light
+                KlawaSetup.appearance(dark: dark)
                 open(["-fieldTest", "plain", "-reset", "-layout", "qwerty", "-look", look])
                 type("dzi")
                 shot("look-\(look)-\(dark ? "dark" : "light")")
             }
         }
-        XCUIDevice.shared.appearance = .light
+        KlawaSetup.appearance(dark: false)
         open(["-fieldTest", "dark", "-reset", "-look", "toggle"])
         shot("app-asks-for-dark")
         open(["-fieldTest", "plain", "-reset"])
@@ -112,7 +112,7 @@ final class KeyboardTests: XCTestCase {
     func testAppScreens() {
         for dark in [false, true] {
             let mode = dark ? "dark" : "light"
-            XCUIDevice.shared.appearance = dark ? .dark : .light
+            KlawaSetup.appearance(dark: dark)
             open(["-seed"], field: false)
             XCTAssertTrue(app.staticTexts["Klawa"].waitForExistence(timeout: 20))
             shot("app-main-\(mode)")

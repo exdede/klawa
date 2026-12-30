@@ -48,7 +48,7 @@ private struct ChangeLabel: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Keycap(text: typed)
+            Keycap(text: typed).alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             if let corrected {
                 Image(systemName: "arrow.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 Text(corrected).strikethrough(off).foregroundStyle(off ? .secondary : .primary).lineLimit(1)
@@ -93,7 +93,7 @@ struct KeptWordsView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 6) {
                             ChangeLabel(typed: entry.typed, corrected: entry.corrected, off: true)
-                            Text(entry.corrected == nil ? "Dodane ręcznie" : "Od \(entry.date.formatted(.dateTime.day().month().year()))")
+                            Text(entry.corrected == nil ? "Dodane ręcznie" : "Od \(entry.date.formatted(.dateTime.day().month().year().locale(Locale(identifier: "pl"))))")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 12)
@@ -383,7 +383,7 @@ struct MisspellingsView: View {
                 Text("Słownik powstał z napisów filmowych i ma w sobie literówki, które klawiatura uważa za poprawne słowa. Zaznacz te, które ma poprawiać. Bez zaznaczenia nic się nie zmienia.")
             }
         }
-        .navigationTitle("Literówki w słowniku")
+        .navigationTitle("Literówki")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $filter, prompt: "Szukaj")
         .toolbar {
@@ -415,7 +415,7 @@ struct LearnedWordsView: View {
                     let f = Lexicon.fold(filter)
                     ForEach(items.filter { f.isEmpty || Lexicon.fold($0.word).contains(f) }) { item in
                         HStack {
-                            Keycap(text: item.word)
+                            Keycap(text: item.word).alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                             Spacer()
                             Text("\(item.uses)×").foregroundStyle(.secondary).monospacedDigit()
                         }

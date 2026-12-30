@@ -96,9 +96,6 @@ private final class FieldTestController: UIViewController {
             fields = [web]
         default: fields = [field("target")]
         }
-        if scenario == "openSettings", let url = URL(string: UIApplication.openSettingsURLString) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { UIApplication.shared.open(url) }
-        }
         let stack = UIStackView(arrangedSubviews: [title] + fields)
         stack.axis = .vertical
         stack.spacing = 12
