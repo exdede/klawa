@@ -8,7 +8,8 @@ SHA=$(git rev-parse HEAD)
 RUN=
 until [ -n "$RUN" ]; do RUN=$(gh run list --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty'); [ -n "$RUN" ] || sleep 3; done
 PICK=".jobs[] | select(.name | contains(\"${1:-}\"))"
-until [ "$(gh run view "$RUN" --json jobs --jq "[$PICK | select(.status != \"completed\")] | length")" = 0 ]; do sleep 10; done
+# right after a push the job list is still empty, which is not "all done"
+until [ "$(gh run view "$RUN" --json jobs --jq "[$PICK] | length > 0 and all(.status == \"completed\")")" = true ]; do sleep 10; done
 gh run view "$RUN" --json jobs --jq "$PICK | [.databaseId, .conclusion, .name] | @tsv" | while IFS=$'\t' read -r id result name; do
   echo "== $name: $result"
   gh api "repos/{owner}/{repo}/actions/jobs/$id/logs" 2>/dev/null | cut -c30- | grep -E "error:|SPEED|^KEYBOARD |Executed [0-9]+ tests" | sort -u | head -25

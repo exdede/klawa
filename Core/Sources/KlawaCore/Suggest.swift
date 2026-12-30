@@ -202,10 +202,8 @@ public struct Suggester {
             if f.hasPrefix(key) { add(c, f.count == key.count ? -5 : -6, correction: f.count == key.count) }
         }
         // one typo away (missing, extra, swapped or wrong letter)
-        // (of two letters nearly every short word is "one typo away": "św" offered "w", so there only swapped letters count)
         if key.count >= 2 {
-            let guesses: [(String, Float)] = key.count == 2 ? [(String(key.reversed()), 3.5)] : edits(of: key)
-            for (edit, cost) in guesses {
+            for (edit, cost) in edits(of: key) {
                 for e in lexicon.exact(edit) { add(e.word, base(e) - cost, correction: key.count >= 3) }
                 if let c = customByFold[edit] { add(c, -5 - cost, correction: key.count >= 3) }
             }
@@ -270,6 +268,10 @@ public struct Suggester {
         let chars = Array(key)
         var out: [(String, Float)] = []
         func s(_ a: [Character]) -> String { String(a) }
+        if chars.count == 2 { // nearly every short word is one slip from two letters ("św" offered "w"): only swapped ones
+            out.append((s([chars[1], chars[0]]), 3.5))
+            return out
+        }
         for i in chars.indices {
             var d = chars; d.remove(at: i); out.append((s(d), 4.5))
             if i + 1 < chars.count {
