@@ -204,7 +204,8 @@ public struct Suggester {
         // one typo away (missing, extra, swapped or wrong letter)
         // (of two letters nearly every short word is "one typo away": "św" offered "w", so there only swapped letters count)
         if key.count >= 2 {
-            for (edit, cost) in key.count == 2 ? [(String(key.reversed()), 3.5)] : edits(of: key) {
+            let guesses: [(String, Float)] = key.count == 2 ? [(String(key.reversed()), 3.5)] : edits(of: key)
+            for (edit, cost) in guesses {
                 for e in lexicon.exact(edit) { add(e.word, base(e) - cost, correction: key.count >= 3) }
                 if let c = customByFold[edit] { add(c, -5 - cost, correction: key.count >= 3) }
             }
