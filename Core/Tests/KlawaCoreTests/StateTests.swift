@@ -54,17 +54,17 @@ final class TextOpsTests: XCTestCase {
     }
 
     func testSpaceBeforePunctuation() {
-        XCTAssertTrue(TextOps.shouldRemoveSpace(before: "?", contextBefore: "naprawdę "))
-        XCTAssertTrue(TextOps.shouldRemoveSpace(before: ",", contextBefore: "mam 2 "))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: "a", contextBefore: "hello "))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "koniec. "))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "hello"))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: " "))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ":", contextBefore: "hej ")) // "hej :)"
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ";", contextBefore: "hej "))
-        XCTAssertTrue(TextOps.shouldRemoveSpace(before: ":", contextBefore: "lista ", addedByKeyboard: true))
-        XCTAssertTrue(TextOps.shouldRemoveSpace(before: ")", contextBefore: "(tak ", addedByKeyboard: true))
+        // a space typed by hand stays: "wersja .3", "plik .env", "hej :)"
+        for mark in [".", ",", "?", "!", ":", ";", ")", "…"] {
+            XCTAssertFalse(TextOps.shouldRemoveSpace(before: mark, contextBefore: "wersja ", addedByKeyboard: false), mark)
+            XCTAssertFalse(TextOps.shouldRemoveSpace(before: mark, contextBefore: "mam 2 ", addedByKeyboard: false), mark)
+            // the one that came with a tapped suggestion goes away
+            XCTAssertTrue(TextOps.shouldRemoveSpace(before: mark, contextBefore: "lista ", addedByKeyboard: true), mark)
+        }
         XCTAssertFalse(TextOps.shouldRemoveSpace(before: "a", contextBefore: "tak ", addedByKeyboard: true))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "koniec. ", addedByKeyboard: true))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "hello", addedByKeyboard: true))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: " ", addedByKeyboard: true))
     }
 
     func testWholeWord() {

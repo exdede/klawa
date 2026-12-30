@@ -125,6 +125,6 @@ Po pierwszym otwarciu klawiatury słownik ładuje się ok. pół sekundy, potem 
 - [ ] Apka → Zamiany: dodaj `zw` → `zaraz wracam`, w klawiaturze wpisz `zw` i spację.
 - [ ] Apka → Literówki w słowniku: zaznacz `teh`, w klawiaturze `teh` zmienia się na `the`. Bez zaznaczenia zostaje.
 - [ ] Login w kilku apkach i na stronach: gdzie jest Klawa, a gdzie klawiatura Apple? Hasło, i login obok hasła, zawsze mają klawiaturę Apple (tak decyduje iOS). Inne pola powinny mieć Klawę.
-- [ ] `hej :)` zostawia spację przed `:`. `@nick` i adresy stron nie są poprawiane.
+- [ ] Spacja wpisana ręcznie zostaje przed każdym znakiem: `hej :)`, `wersja .3`, `plik .env`. Po słowie stukniętym w pasku kropka dalej przykleja się do słowa. `@nick` i adresy stron nie są poprawiane.
 - [ ] Data `2026-12-30` nie pokazuje wyniku odejmowania.
 - [ ] Telefon poziomo: niższe klawisze, widać pole tekstowe.

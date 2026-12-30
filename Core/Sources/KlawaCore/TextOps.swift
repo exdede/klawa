@@ -8,10 +8,10 @@ public enum TextOps {
         return c.isLetter || c.isNumber
     }
 
-    /// "word ." -> "word.": the space before . , ? ! goes away, so a sentence ends right. Before : ; ) … only a space
-    /// the keyboard added itself (after a tapped suggestion) goes away: "hej :)" was typed that way on purpose.
-    public static func shouldRemoveSpace(before text: String, contextBefore: String?, addedByKeyboard: Bool = false) -> Bool {
-        guard [".", ",", "?", "!"].contains(text) || (addedByKeyboard && [":", ";", ")", "…"].contains(text)),
+    /// A tapped suggestion comes with a space, and a mark typed right after it takes that space back: "word ." -> "word.".
+    /// A space typed by hand always stays: "wersja .3", "plik .env", "hej :)".
+    public static func shouldRemoveSpace(before text: String, contextBefore: String?, addedByKeyboard: Bool) -> Bool {
+        guard addedByKeyboard, [".", ",", "?", "!", ":", ";", ")", "…"].contains(text),
               let before = contextBefore, before.hasSuffix(" "), let c = before.dropLast().last else { return false }
         return c.isLetter || c.isNumber
     }
