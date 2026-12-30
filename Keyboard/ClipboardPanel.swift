@@ -26,7 +26,7 @@ final class ClipboardPanel: UIView, UITableViewDataSource, UITableViewDelegate {
         note.numberOfLines = 0
         note.font = .systemFont(ofSize: 15)
         note.textColor = .secondaryLabel
-        note.text = fullAccess ? "Skopiuj coś, a pojawi się tutaj.\nNiezapięte znikają po godzinie."
+        note.text = fullAccess ? "Skopiuj coś, a pojawi się tutaj.\nNieprzypięte znikają po godzinie."
             : "Schowek wymaga „Allow Full Access” w ustawieniach klawiatury."
 
         let bar = UIStackView()

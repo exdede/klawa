@@ -4,8 +4,18 @@ import Translation
 
 @main
 struct KlawaApp: App {
+    #if DEBUG
+    init() { DemoData.seedIfAsked() }
+    #endif
+
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup {
+            #if DEBUG
+            if let scenario = FieldTestView.requested { FieldTestView(scenario: scenario) } else { ContentView() }
+            #else
+            ContentView()
+            #endif
+        }
     }
 }
 
@@ -15,6 +25,12 @@ struct ContentView: View {
     @AppStorage(SettingsKey.autocorrect, store: AppGroup.defaults) private var autocorrect = true
     @AppStorage(SettingsKey.keyPopup, store: AppGroup.defaults) private var keyPopup = false
     @AppStorage(SettingsKey.klawaEmoji, store: AppGroup.defaults) private var klawaEmoji = false
+    @State private var counts = (kept: 0, rules: 0, own: 0)
+    @Environment(\.scenePhase) private var phase
+
+    private func count() {
+        counts = (WordStore.kept.blocked.count, WordStore.replacements.count, CustomWords.load().count)
+    }
 
     var body: some View {
         NavigationStack {
@@ -36,13 +52,23 @@ struct ContentView: View {
                 } header: {
                     Text("Ustawienia")
                 } footer: {
-                    Text("Zmiany działają od następnego otwarcia klawiatury.")
+                    Text("Zmiany działają od następnego otwarcia klawiatury. Układ zmienisz też suwakiem Q C na pasku nad klawiszami.")
+                }
+                Section {
+                    NavigationLink { KeptWordsView() } label: { LabeledContent("Niepoprawiane słowa", value: "\(counts.kept)") }
+                    NavigationLink { ReplacementsView() } label: { LabeledContent("Zamiany", value: "\(counts.rules)") }
+                    NavigationLink { CustomWordsView() } label: { LabeledContent("Moje słowa", value: "\(counts.own)") }
+                    NavigationLink("Nauczone słowa") { LearnedWordsView() }
+                    NavigationLink("Literówki w słowniku") { MisspellingsView() }
+                } header: {
+                    Text("Autokorekta i słowa")
+                } footer: {
+                    Text("Niepoprawiane: słowa, których poprawkę cofasz. Zamiany: skróty, które rozwijają się w tekst. Moje słowa: imiona i nazwy, które klawiatura ma znać.")
                 }
                 Section {
                     NavigationLink("Szybkie teksty") { SnippetsView() }
-                    NavigationLink("Moje słowa") { CustomWordsView() }
                 } footer: {
-                    Text("Szybkie teksty: maile, strony i inne w kategoriach (ikona dymka obok schowka). Moje słowa: imiona i nazwy, które klawiatura ma znać.")
+                    Text("Maile, strony i inne teksty w kategoriach. W klawiaturze: ikona dymka obok schowka.")
                 }
                 Section {
                     if #available(iOS 18.0, *) {
@@ -55,9 +81,14 @@ struct ContentView: View {
                 }
                 Section("Status") {
                     LabeledContent("Wspólny folder", value: AppGroup.containerURL == nil ? "BRAK" : "ok")
+                    if let expires = AppGroup.expires {
+                        LabeledContent("Działa do", value: expires.formatted(.dateTime.weekday(.wide).day().month().hour().minute().locale(Locale(identifier: "pl"))))
+                    }
                 }
             }
             .navigationTitle("Klawa")
+            .onAppear(perform: count)
+            .onChange(of: phase) { _, new in if new == .active { count() } }
         }
     }
 }

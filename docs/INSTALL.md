@@ -84,8 +84,8 @@ Po pierwszym otwarciu klawiatury słownik ładuje się ok. pół sekundy, potem 
 - [ ] Pasek: po lewej wpisany tekst w cudzysłowie (stuknięcie zostawia tak, jak jest, i klawiatura to zapamiętuje), w środku najlepsza podpowiedź, po prawej druga.
 - [ ] Bez polskich liter: `zolw` + spacja daje `żółw`, `sie` daje `się`, `zrobie` daje `zrobię`. Słowa, które istnieją (`ze`, `laska`), zostają, a wersja z ogonkiem jest w pasku.
 - [ ] Literówki: `nue` → `nie`, `teh` → `the`. Podświetlony środek = to wstawi spacja.
-- [ ] Cofnięcie: zaraz po autokorekcie backspace przywraca wpisany tekst i więcej tego słowa nie poprawia.
-- [ ] Nowe słowo (imię, slang) wpisane dwa razy przestaje być poprawiane i pojawia się w podpowiedziach.
+- [ ] Cofnięcie: zaraz po autokorekcie backspace przywraca wpisany tekst. Po drugim cofnięciu z rzędu słowo przestaje być poprawiane.
+- [ ] Nowe słowo (imię, slang) wpisane dwa razy pojawia się w podpowiedziach.
 - [ ] Po spacji pasek podpowiada następne słowo, którego często używasz po poprzednim (uczy się z czasem).
 - [ ] Matematyka: wpisz `12*3` albo `2,5+1=`, w pasku pojawi się wynik, stuknięcie go wstawia.
 - [ ] Niewidzialnie większe klawisze: pisz szybko i niedbale, mniej literówek niż wcześniej? Trafienie w środek klawisza zawsze daje ten klawisz.
@@ -116,3 +116,15 @@ Po pierwszym otwarciu klawiatury słownik ładuje się ok. pół sekundy, potem 
 - [ ] Tłumacz: najpierw apka Klawa → Tłumacz → Pobierz polski i angielski. Potem ikona tłumacza w pasku, pisz, tłumaczenie pojawia się w pasku, stuknięcie albo return je wstawia. Klawisz PL/EN zmienia kierunek.
 - [ ] Emoji z kolorem skóry (np. 👋): przytrzymaj, przesuń palec na kolor, puść.
 - [ ] Zrzuty ekranu dla wyglądu: klawiatura Apple i Klawa w tej samej apce, w trybie jasnym i ciemnym.
+
+## Test paczki z 30.12
+
+- [ ] Pasek: suwak `Q C` obok ikony tłumacza zmienia układ, spacja na chwilę pokazuje „Colemak” albo „QWERTY”. Po zamknięciu klawiatury układ zostaje.
+- [ ] Wpisz `ill` i spację: jest `I'll`. Backspace przywraca `ill`. Zrób to drugi raz z rzędu: na pasku pojawia się „Nie poprawiam już „ill”” z przyciskiem Cofnij.
+- [ ] Apka Klawa → Niepoprawiane słowa: są tam słowa zapamiętane wcześniej. „Poprawiaj” przy słowie zdejmuje je z listy, po otwarciu klawiatury znów jest poprawiane.
+- [ ] Apka → Zamiany: dodaj `zw` → `zaraz wracam`, w klawiaturze wpisz `zw` i spację.
+- [ ] Apka → Literówki w słowniku: zaznacz `teh`, w klawiaturze `teh` zmienia się na `the`. Bez zaznaczenia zostaje.
+- [ ] Login w kilku apkach i na stronach: gdzie jest Klawa, a gdzie klawiatura Apple? Hasło zawsze ma klawiaturę Apple. Login obok hasła też, dopóki w Ustawieniach (Ogólne → autouzupełnianie i hasła) włączone jest wypełnianie haseł; po wyłączeniu powinna tam być Klawa. Inne pola powinny mieć Klawę.
+- [ ] Spacja wpisana ręcznie zostaje przed każdym znakiem: `hej :)`, `wersja .3`, `plik .env`. Po słowie stukniętym w pasku kropka dalej przykleja się do słowa. `@nick` i adresy stron nie są poprawiane.
+- [ ] Data `2026-12-30` nie pokazuje wyniku odejmowania.
+- [ ] Telefon poziomo: niższe klawisze, widać pole tekstowe.

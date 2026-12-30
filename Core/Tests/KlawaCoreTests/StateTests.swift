@@ -54,12 +54,29 @@ final class TextOpsTests: XCTestCase {
     }
 
     func testSpaceBeforePunctuation() {
-        XCTAssertTrue(TextOps.shouldRemoveSpace(before: "?", contextBefore: "naprawdę "))
-        XCTAssertTrue(TextOps.shouldRemoveSpace(before: ",", contextBefore: "mam 2 "))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: "a", contextBefore: "hello "))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "koniec. "))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "hello"))
-        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: " "))
+        // a space typed by hand stays: "wersja .3", "plik .env", "hej :)"
+        for mark in [".", ",", "?", "!", ":", ";", ")", "…"] {
+            XCTAssertFalse(TextOps.shouldRemoveSpace(before: mark, contextBefore: "wersja ", addedByKeyboard: false), mark)
+            XCTAssertFalse(TextOps.shouldRemoveSpace(before: mark, contextBefore: "mam 2 ", addedByKeyboard: false), mark)
+            // the one that came with a tapped suggestion goes away
+            XCTAssertTrue(TextOps.shouldRemoveSpace(before: mark, contextBefore: "lista ", addedByKeyboard: true), mark)
+        }
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: "a", contextBefore: "tak ", addedByKeyboard: true))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "koniec. ", addedByKeyboard: true))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: "hello", addedByKeyboard: true))
+        XCTAssertFalse(TextOps.shouldRemoveSpace(before: ".", contextBefore: " ", addedByKeyboard: true))
+    }
+
+    func testWholeWord() {
+        for whole in ["kot", "ala ma kot", "(kot", "„kot", "biało-czerwon", "tak,nie", "", "ala "] {
+            XCTAssertTrue(TextOps.isWholeWord(contextBefore: whole, contextAfter: nil), whole)
+        }
+        for part in ["@exdede", "#kot", "exdede.xyz", "https://exdede", ":smile", "snake_case", "10min", "a@b"] {
+            XCTAssertFalse(TextOps.isWholeWord(contextBefore: part, contextAfter: nil), part)
+        }
+        XCTAssertFalse(TextOps.isWholeWord(contextBefore: "zol", contextAfter: "w i kot")) // cursor inside a word
+        XCTAssertTrue(TextOps.isWholeWord(contextBefore: "zolw", contextAfter: " i kot"))
+        XCTAssertTrue(TextOps.isWholeWord(contextBefore: nil, contextAfter: nil))
     }
 
     func testWordDelete() {

@@ -2,23 +2,28 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   ipa:
-    runs-on: macos-latest
+    runs-on: ${{ vars.MAC || 'macos-26' }} # set the variable MAC to macos-26-intel when these are all taken
     steps:
       - uses: actions/checkout@v4
 
+      # needs a Mac: NSDataDetector does not exist on Linux
+      - name: Test KlawaCore
+        run: swift test --package-path Core -c release
+
       - name: Tools
         run: brew install xcodegen ldid && xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
-
-      - name: Test KlawaCore
-        run: swift test --package-path Core
 
       - name: Generate project
         run: xcodegen generate
@@ -46,10 +51,44 @@ jobs:
           name: Klawa
           path: Klawa.ipa
 
+  # Types on the keyboard in a simulator and takes screenshots (artifacts "sim-..."). Does not hold a release back:
+  # simulators sometimes fail on their own.
+  sim:
+    name: sim ${{ matrix.name }}
+    runs-on: ${{ vars.MAC || 'macos-26' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # one Mac runs everything: five at a time often never got a machine
+          - { name: all, tests: "" }
+          # the login fields once more with password AutoFill switched off in Settings
+          - { name: no-autofill, tests: "FieldTests", autofill: "off" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: scripts/sim-test.sh sim-out ${{ matrix.tests }}
+        timeout-minutes: 45
+        env:
+          TEST_RUNNER_AUTOFILL: ${{ matrix.autofill }} # xcodebuild hands it to the tests as AUTOFILL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-${{ matrix.name }}
+          path: sim-out
+
+  publish:
+    needs: ipa
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Klawa
       - name: Publish to nightly release
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release view nightly >/dev/null 2>&1 || \
             gh release create nightly --prerelease --title "Klawa (najnowszy build)" --notes "Automatyczny build z gałęzi main."

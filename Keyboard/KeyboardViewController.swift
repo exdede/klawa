@@ -29,21 +29,36 @@ final class KeyboardViewController: UIInputViewController {
     private var lastKeyboardType: UIKeyboardType?
     private let feedback = UIImpactFeedbackGenerator(style: .light)
     private static let recentsKey = "emojiRecents"
-    private static let userWordsKey = "userWords"
 
     /// Loaded once per keyboard process, off the main thread.
     private static var lexicon: Lexicon?
     private static var nextWords: NextWords?
     private static var lexiconLoading = false
+    private static var migrating = false
     private static let emojiSearch = EmojiSearch(text: Bundle.main.url(forResource: "emoji-keywords", withExtension: "txt")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
     private var suggester: Suggester?
-    /// Learned words; stays in the keyboard's own container, never leaves the phone.
+    /// Learned words; never leave the phone.
     private var userWords = UserWords()
-    private var unsavedWords = 0
+    private var unsavedWords: [(word: String, previous: String?, times: Int)] = []
+    private var userRevision = 0
+    /// Words the owner took back from autocorrect, their own replacements, and names from Contacts.
+    private var kept = KeptWords()
+    private var ownReplacements: [String: String] = [:]
+    private var systemReplacements: [String: String] = [:]
+    private var names = NameList([])
     private enum SlotAction { case word(String), keepTyped(String), math(String), paste(String), emoji(String) }
     private var slotActions: [SlotAction?] = []
-    private var lastCorrection: (original: String, corrected: String)?
+    /// The autocorrection just made; backspace right after it puts `original` back. `after`: what was typed after the word.
+    private var lastCorrection: (original: String, corrected: String, after: String, byRule: Bool)?
+    /// The word just put back with backspace: not corrected again when it is finished.
+    private var putBack: String?
+    /// The space before the cursor came with a tapped suggestion.
+    private var spaceAddedByKeyboard = false
+    /// Shown in the bar instead of suggestions until the next key.
+    private var notice: (text: String, action: (() -> Void)?)?
+    private var spaceFlash: String?
+    private var flashCount = 0
     /// Emoji search or translator: keys then type into the bar, not the document.
     private enum BarMode { case emojiSearch, translate }
     private var barMode: BarMode?
@@ -52,6 +67,7 @@ final class KeyboardViewController: UIInputViewController {
     private var translationFailed = false
     private let translator = Translator()
     private var suggestionsScheduled = false
+    private var heights: (all: NSLayoutConstraint, bar: NSLayoutConstraint)?
 
     override func loadView() {
         let input = KlawaInputView(frame: .zero, inputViewStyle: .keyboard)
@@ -67,11 +83,13 @@ final class KeyboardViewController: UIInputViewController {
         }
         let height = view.heightAnchor.constraint(equalToConstant: KeyStyle.keyboardHeight)
         height.priority = UILayoutPriority(999)
+        let barHeight = bar.heightAnchor.constraint(equalToConstant: KeyStyle.topBarHeight)
+        heights = (height, barHeight)
         NSLayoutConstraint.activate([
             bar.topAnchor.constraint(equalTo: view.topAnchor),
             bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bar.heightAnchor.constraint(equalToConstant: KeyStyle.topBarHeight),
+            barHeight,
             keyboard.topAnchor.constraint(equalTo: bar.bottomAnchor),
             keyboard.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             keyboard.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -94,17 +112,44 @@ final class KeyboardViewController: UIInputViewController {
         bar.onSnippets = { [weak self] in self?.showSnippets() }
         bar.onTranslate = { [weak self] in self?.openTranslate() }
         bar.onTranslationTap = { [weak self] in
-            self?.insertTranslation()
-            self?.closeSearch()
+            guard let self, !self.translation.isEmpty else { return } // nothing to insert yet: keep the translator open
+            self.insertTranslation()
+            self.closeSearch()
         }
+        bar.onLayout = { [weak self] in self?.switchLayout() }
+        bar.onNoticeAction = { [weak self] in self?.runNoticeAction() }
         if let data = UserDefaults.standard.data(forKey: Self.clipboardKey),
            let saved = try? JSONDecoder().decode(ClipboardHistory.self, from: data) {
             clipboard = saved
         }
-        if let data = UserDefaults.standard.data(forKey: Self.userWordsKey),
-           let saved = try? JSONDecoder().decode(UserWords.self, from: data) {
-            userWords = saved
+        WordStore.moveUserWordsToGroup()
+        requestSupplementaryLexicon { [weak self] lexicon in
+            var names: [String] = [], replacements: [String: String] = [:]
+            for e in lexicon.entries {
+                if e.userInput.lowercased() == e.documentText.lowercased() { names.append(e.documentText) } else { replacements[e.userInput.lowercased()] = e.documentText }
+            }
+            DispatchQueue.main.async {
+                self?.names = NameList(names)
+                self?.systemReplacements = replacements
+            }
         }
+        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (controller: KeyboardViewController, _: UITraitCollection) in
+            controller.applySize()
+        }
+    }
+
+    /// Lower keys when the phone is sideways, so the text field stays visible.
+    private func applySize() {
+        KeyStyle.compact = traitCollection.verticalSizeClass == .compact
+        heights?.all.constant = KeyStyle.keyboardHeight
+        heights?.bar.constant = KeyStyle.topBarHeight
+        keyboard.setNeedsLayout()
+    }
+
+    /// Some apps ask for a dark keyboard while the phone is in light mode.
+    private func applyAppearance() {
+        let style: UIUserInterfaceStyle = textDocumentProxy.keyboardAppearance == .dark ? .dark : .unspecified
+        if overrideUserInterfaceStyle != style { overrideUserInterfaceStyle = style }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -116,29 +161,39 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        saveUserWords()
+        saveUserWords(now: true)
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         loadSettings()
+        loadWords()
         loadLexicon()
+        applySize()
+        applyAppearance()
         hideEmoji()
         barMode = nil
         lastCorrection = nil
+        putBack = nil
+        notice = nil
+        spaceFlash = nil
+        let saved = clipboard
         clipboard.expire(now: Date())
+        if clipboard != saved { saveClipboard() } // gone from the phone's storage too, not only from the list
         captureClipboard()
         state = KeyboardState()
         lastKeyboardType = textDocumentProxy.keyboardType
         state.page = startPage()
         lastSpaceAt = nil
         feedback.prepare()
+        warnBeforeExpiry()
         refresh()
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         captureClipboard()
+        applyAppearance()
         if textDocumentProxy.keyboardType != lastKeyboardType {
             lastKeyboardType = textDocumentProxy.keyboardType
             state.page = startPage()
@@ -149,15 +204,47 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: settings and layout
 
     private func loadSettings() {
-        let d = AppGroup.defaults
-        layoutName = d?.string(forKey: SettingsKey.layout).flatMap(LayoutName.init(rawValue:)) ?? .qwerty
-        haptics = d?.object(forKey: SettingsKey.haptics) as? Bool ?? true
-        autocorrect = d?.object(forKey: SettingsKey.autocorrect) as? Bool ?? true
-        keyboard.showsBubble = d?.bool(forKey: SettingsKey.keyPopup) ?? false
-        klawaEmoji = d?.bool(forKey: SettingsKey.klawaEmoji) ?? false
+        let d = WordStore.defaults // the App Group, or the keyboard's own container without Full Access
+        layoutName = d.string(forKey: SettingsKey.layout).flatMap(LayoutName.init(rawValue:)) ?? .qwerty
+        bar.layoutName = layoutName
+        haptics = d.object(forKey: SettingsKey.haptics) as? Bool ?? true
+        autocorrect = d.object(forKey: SettingsKey.autocorrect) as? Bool ?? true
+        keyboard.showsBubble = d.bool(forKey: SettingsKey.keyPopup)
+        klawaEmoji = d.bool(forKey: SettingsKey.klawaEmoji)
         customWords = CustomWords.load()
-        languageMode = d?.string(forKey: SettingsKey.languageMode).flatMap(LanguageMode.init(rawValue:)) ?? .pl
+        languageMode = d.string(forKey: SettingsKey.languageMode).flatMap(LanguageMode.init(rawValue:)) ?? .pl
         applyLanguage()
+    }
+
+    private func loadWords() {
+        userWords = WordStore.userWords
+        userRevision = WordStore.userRevision
+        kept = WordStore.kept
+        ownReplacements = WordStore.replacements
+    }
+
+    private func switchLayout() {
+        press()
+        layoutName = layoutName.next
+        WordStore.defaults.set(layoutName.rawValue, forKey: SettingsKey.layout)
+        bar.layoutName = layoutName
+        loadLexicon() // which letters are neighbors changed, so typos cost differently
+        state.page = .letters
+        flashSpace(layoutName.title)
+        UIAccessibility.post(notification: .announcement, argument: layoutName.title)
+    }
+
+    /// The space bar names what was just switched for a moment, like iOS does with languages.
+    private func flashSpace(_ text: String) {
+        spaceFlash = text
+        flashCount += 1
+        let mine = flashCount
+        refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+            guard let self, self.flashCount == mine else { return }
+            self.spaceFlash = nil
+            self.refresh()
+        }
     }
 
     private func applyLanguage() {
@@ -171,6 +258,8 @@ final class KeyboardViewController: UIInputViewController {
                 suggester = Suggester(lexicon: lexicon, layout: layoutName)
             }
             suggester?.next = Self.nextWords
+            suggester?.misspellings = WordStore.misspellings
+            migrateLearnedWords()
             return
         }
         guard !Self.lexiconLoading else { return }
@@ -194,23 +283,101 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// Normal text, where the host did not turn autocorrection off (not email, URL, login...).
-    private var plainText: Bool {
-        let type = textDocumentProxy.keyboardType ?? .default
-        return type != .emailAddress && type != .URL && textDocumentProxy.autocorrectionType != .no
+    /// Before kept words existed, two uses switched autocorrect off for a word, slips included. Moves those words to
+    /// the list the app shows, once.
+    private func migrateLearnedWords() {
+        guard !WordStore.migrated, !Self.migrating, let suggester else { return }
+        Self.migrating = true
+        let words = userWords, custom = customWords
+        DispatchQueue.global(qos: .utility).async {
+            let found = suggester.correctedLearnedWords(words, custom: custom)
+            DispatchQueue.main.async { [weak self] in
+                var stored = WordStore.kept
+                for w in found where !stored.blocks(w.typed) { stored.add(w.typed, corrected: w.corrected, at: Date()) }
+                WordStore.kept = stored
+                WordStore.migrated = true
+                self?.kept = stored
+            }
+        }
     }
 
-    private func saveUserWords() {
-        guard unsavedWords > 0, let data = try? JSONEncoder().encode(userWords) else { return }
-        UserDefaults.standard.set(data, forKey: Self.userWordsKey)
-        unsavedWords = 0
+    /// Normal text, where the host did not turn autocorrection off. Not logins, addresses, codes and the like: a
+    /// nickname is not a word to correct, and nothing typed there is remembered.
+    private var plainText: Bool {
+        let proxy = textDocumentProxy
+        let types: [UIKeyboardType] = [.emailAddress, .URL, .asciiCapable, .asciiCapableNumberPad, .numberPad, .decimalPad, .phonePad]
+        guard !types.contains(proxy.keyboardType ?? .default), proxy.autocorrectionType != .no, proxy.isSecureTextEntry != true else { return false }
+        let content: [UITextContentType] = [.username, .password, .newPassword, .oneTimeCode, .emailAddress, .URL, .creditCardNumber]
+        guard let type = proxy.textContentType ?? nil else { return true }
+        return !content.contains(type)
+    }
+
+    private static let saveQueue = DispatchQueue(label: "klawa.words")
+
+    /// `now`: the keyboard is closing, so wait for it; otherwise typing must not.
+    private func saveUserWords(now: Bool = false) {
+        guard !unsavedWords.isEmpty else { return }
+        if WordStore.userRevision != userRevision { // the app deleted words meanwhile: keep them deleted
+            var stored = WordStore.userWords
+            for w in unsavedWords { stored.learn(w.word, after: w.previous, times: w.times) }
+            userWords = stored
+            userRevision = WordStore.userRevision
+        }
+        unsavedWords = []
+        let words = userWords
+        if now {
+            Self.saveQueue.sync { WordStore.userWords = words }
+        } else {
+            Self.saveQueue.async { WordStore.userWords = words }
+        }
     }
 
     private func learn(_ word: String, after previous: String?, times: Int = 1) {
-        guard plainText else { return }
+        guard plainText, !word.contains(" ") else { return }
         userWords.learn(word, after: previous, times: times)
-        unsavedWords += 1
-        if unsavedWords >= 10 { saveUserWords() }
+        unsavedWords.append((word, previous, times))
+        if unsavedWords.count >= 25 { saveUserWords() }
+    }
+
+    /// Changes the stored list, not only this copy: the app may have edited it since.
+    private func changeKept(_ change: (inout KeptWords) -> Bool) {
+        var stored = WordStore.kept
+        if change(&stored) { WordStore.kept = stored }
+        kept = stored
+    }
+
+    /// The autocorrection was left in the text, so an earlier undo of that word was a slip.
+    private func settleCorrection() {
+        if let c = lastCorrection, kept.accept(c.original) { changeKept { $0.accept(c.original) } }
+        lastCorrection = nil
+    }
+
+    /// Counts one undo; the second in a row stops correcting the word, and the bar says so.
+    private func countUndo(_ typed: String, corrected: String) {
+        var blocked = false
+        changeKept {
+            blocked = $0.undo(typed, corrected: corrected, at: Date())
+            return true
+        }
+        guard blocked else { return }
+        notice = ("Nie poprawiam już „\(typed)”", { [weak self] in self?.changeKept { $0.forget(typed) } })
+    }
+
+    private func runNoticeAction() {
+        press()
+        notice?.action?()
+        notice = nil
+        scheduleSuggestions()
+    }
+
+    /// With a free Apple ID Klawa stops opening after 7 days; says so once a day when less than a day is left.
+    private func warnBeforeExpiry() {
+        guard let expires = AppGroup.expires, expires.timeIntervalSinceNow < 24 * 3600 else { return }
+        let today = Calendar.current.startOfDay(for: Date())
+        guard UserDefaults.standard.object(forKey: "expiryNotice") as? Date != today else { return }
+        UserDefaults.standard.set(today, forKey: "expiryNotice")
+        let day = Calendar.current.isDateInToday(expires) ? "dziś" : "jutro"
+        notice = ("Klawa wygaśnie \(day) o \(expires.formatted(date: .omitted, time: .shortened))", nil)
     }
 
     private func startPage() -> Page {
@@ -248,7 +415,7 @@ final class KeyboardViewController: UIInputViewController {
     private func refresh() {
         let language = languageMode == .pl ? (key: "PL", space: "Polski") : (key: "EN", space: "English")
         keyboard.configure(rows: currentRows(), uppercase: state.page == .letters && state.shift != .off, shift: state.shift,
-                           languageLabel: language.key, spaceLabel: language.space, returnLabel: returnLabel())
+                           languageLabel: language.key, spaceLabel: spaceFlash ?? language.space, returnLabel: returnLabel())
         scheduleSuggestions()
     }
 
@@ -274,6 +441,7 @@ final class KeyboardViewController: UIInputViewController {
         case nil:
             break
         }
+        if let notice { return bar.showNotice(notice.text, action: notice.action == nil ? nil : "Cofnij") }
         let before = textDocumentProxy.documentContextBeforeInput
         if let math = MathEval.result(contextBefore: before) {
             slotActions = [nil, .math(math.insert), nil]
@@ -292,9 +460,13 @@ final class KeyboardViewController: UIInputViewController {
             bar.show([extracted.first, "📋 " + clip.trimmingCharacters(in: .whitespacesAndNewlines), extracted.dropFirst().first], highlighted: nil)
             return
         }
+        if !typed.isEmpty, textDocumentProxy.documentContextAfterInput?.first?.isLetter == true {
+            slotActions = [] // cursor inside a word: a tapped suggestion would leave its other half behind
+            return bar.show([], highlighted: nil)
+        }
         let previous = TextOps.previousWord(contextBefore: before)
-        let s = suggester.suggest(typed: typed, previous: previous, language: languageMode, user: userWords, custom: customWords)
-        let fix = autocorrect && plainText ? s.autocorrect : nil
+        let s = suggest(suggester, typed: typed, previous: previous)
+        let fix = correction(s, typed: typed)
         let w = s.words
         if typed.isEmpty {
             slotActions = [w.count > 1 ? .word(w[1]) : nil, w.first.map { SlotAction.word($0) }, w.count > 2 ? .word(w[2]) : nil]
@@ -309,11 +481,24 @@ final class KeyboardViewController: UIInputViewController {
         bar.show(slotActions.map { action -> String? in
             switch action {
             case .word(let w)?: return w
-            case .keepTyped(let t)?: return "“\(t)”"
+            case .keepTyped(let t)?: return languageMode == .pl ? "„\(t)”" : "“\(t)”"
             case .emoji(let e)?: return e
             case .math?, .paste?, nil: return nil
             }
         }, highlighted: fix != nil ? 1 : nil)
+    }
+
+    private func suggest(_ suggester: Suggester, typed: String, previous: String?) -> Suggestions {
+        suggester.suggest(typed: typed, previous: previous, language: languageMode, user: userWords, custom: customWords, kept: kept,
+                          rules: systemReplacements.merging(ownReplacements) { $1 }, names: names)
+    }
+
+    /// What space will turn the typed word into, if anything.
+    private func correction(_ s: Suggestions, typed: String) -> String? {
+        guard autocorrect, plainText, typed != putBack,
+              TextOps.isWholeWord(contextBefore: textDocumentProxy.documentContextBeforeInput,
+                                  contextAfter: textDocumentProxy.documentContextAfterInput) else { return nil }
+        return s.autocorrect
     }
 
     private func pickSlot(_ i: Int) {
@@ -322,8 +507,9 @@ final class KeyboardViewController: UIInputViewController {
         let before = textDocumentProxy.documentContextBeforeInput
         let typed = TextOps.currentWord(contextBefore: before)
         let previous = TextOps.previousWord(contextBefore: before)
-        lastCorrection = nil
+        settleCorrection()
         lastSpaceAt = nil
+        spaceAddedByKeyboard = false
         switch action {
         case .math(let s):
             textDocumentProxy.insertText(s)
@@ -336,32 +522,42 @@ final class KeyboardViewController: UIInputViewController {
             let recents = UserDefaults.standard.stringArray(forKey: Self.recentsKey) ?? []
             UserDefaults.standard.set(EmojiCatalog.addRecent(e, to: recents), forKey: Self.recentsKey)
         case .keepTyped(let t):
+            // the same as an undo: once keeps it now, twice in a row for good
+            if t != putBack, let fix = suggester.flatMap({ correction(suggest($0, typed: t, previous: previous), typed: t) }) {
+                countUndo(t, corrected: fix)
+            }
             textDocumentProxy.insertText(" ")
-            learn(t, after: previous, times: 2) // chosen as typed: never autocorrect it again
+            learn(t, after: previous)
+            spaceAddedByKeyboard = true
         case .word(let w):
+            // undone once and then picked by hand: the undo was a slip. Words already on the list stay there; the
+            // owner takes them off in the app.
+            if !typed.isEmpty, !kept.blocks(typed), kept.entry(typed)?.corrected?.lowercased() == w.lowercased() { changeKept { $0.forget(typed) } }
             for _ in typed { textDocumentProxy.deleteBackward() }
             textDocumentProxy.insertText(w + " ")
             learn(w, after: previous)
+            spaceAddedByKeyboard = true
         }
+        putBack = nil
         state.typedCharacter()
         refresh()
     }
 
-    /// Before space, return or punctuation: autocorrect the word just typed, then learn it.
-    private func finishWord() {
+    /// Before space, return or punctuation (`mark`): autocorrect the word just typed, then learn it.
+    private func finishWord(_ mark: String) {
         let before = textDocumentProxy.documentContextBeforeInput
         let typed = TextOps.currentWord(contextBefore: before)
-        guard !typed.isEmpty else { return }
+        guard !typed.isEmpty, TextOps.isWholeWord(contextBefore: before, contextAfter: textDocumentProxy.documentContextAfterInput) else { return }
         let previous = TextOps.previousWord(contextBefore: before)
         var word = typed
-        if autocorrect, plainText, let suggester,
-           let fix = suggester.suggest(typed: typed, previous: previous, language: languageMode, user: userWords,
-                                       custom: customWords).autocorrect {
+        if let suggester, let fix = correction(suggest(suggester, typed: typed, previous: previous), typed: typed) {
             for _ in typed { textDocumentProxy.deleteBackward() }
             textDocumentProxy.insertText(fix)
-            lastCorrection = (typed, fix)
+            let key = typed.lowercased()
+            lastCorrection = (typed, fix, mark, ownReplacements[key] != nil || systemReplacements[key] != nil)
             word = fix
         }
+        putBack = nil
         learn(word, after: previous)
     }
 
@@ -403,12 +599,14 @@ final class KeyboardViewController: UIInputViewController {
             if state.shift != before { refresh() }
             return barTextChanged()
         }
-        lastCorrection = nil
+        settleCorrection()
+        notice = nil
         freshClip = nil // typing on: the paste offer goes away
-        if [".", ",", "?", "!", ":", ";"].contains(text) { finishWord() }
-        if TextOps.shouldRemoveSpace(before: text, contextBefore: textDocumentProxy.documentContextBeforeInput) {
+        if TextOps.endsWord(text) { finishWord(text) }
+        if TextOps.shouldRemoveSpace(before: text, contextBefore: textDocumentProxy.documentContextBeforeInput, addedByKeyboard: spaceAddedByKeyboard) {
             textDocumentProxy.deleteBackward()
         }
+        spaceAddedByKeyboard = false
         textDocumentProxy.insertText(text)
         lastSpaceAt = nil
         let before = state.shift
@@ -417,9 +615,11 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func handle(_ kind: KeyKind) {
+        if kind != .shift, kind != .language { notice = nil }
         switch kind {
         case .space where barMode != nil:
             barText += " "
+            state.typedSpaceOrReturn()
             barTextChanged()
         case .returnKey where barMode != nil:
             if barMode == .translate { insertTranslation() }
@@ -430,18 +630,19 @@ final class KeyboardViewController: UIInputViewController {
                 textDocumentProxy.deleteBackward()
                 textDocumentProxy.insertText(". ")
                 lastSpaceAt = nil
-                lastCorrection = nil
+                settleCorrection()
             } else {
-                lastCorrection = nil
-                finishWord()
+                settleCorrection()
+                finishWord(" ")
                 textDocumentProxy.insertText(" ")
                 lastSpaceAt = now
             }
+            spaceAddedByKeyboard = false
             state.typedSpaceOrReturn()
         case .returnKey:
-            lastCorrection = nil
-            finishWord()
-            lastCorrection = nil
+            settleCorrection()
+            finishWord("\n")
+            lastCorrection = nil // many apps send the message on return: nothing left to undo
             textDocumentProxy.insertText("\n")
             lastSpaceAt = nil
             state.typedSpaceOrReturn()
@@ -455,7 +656,7 @@ final class KeyboardViewController: UIInputViewController {
             state.page = .letters
         case .language:
             languageMode = languageMode.next
-            AppGroup.defaults?.set(languageMode.rawValue, forKey: SettingsKey.languageMode)
+            WordStore.defaults.set(languageMode.rawValue, forKey: SettingsKey.languageMode)
             applyLanguage()
             if barMode == .translate { barTextChanged() } // language key flips the direction
         case .emoji:
@@ -480,13 +681,16 @@ final class KeyboardViewController: UIInputViewController {
             }
             return barTextChanged()
         }
+        notice = nil
+        spaceAddedByKeyboard = false
         // right after an autocorrection: put back what was typed
         if unit == .character, let c = lastCorrection,
-           (textDocumentProxy.documentContextBeforeInput ?? "").hasSuffix(c.corrected + " ") {
-            for _ in 0...c.corrected.count { textDocumentProxy.deleteBackward() }
+           (textDocumentProxy.documentContextBeforeInput ?? "").hasSuffix(c.corrected + c.after) {
+            for _ in 0..<(c.corrected + c.after).count { textDocumentProxy.deleteBackward() }
             textDocumentProxy.insertText(c.original)
-            learn(c.original, after: nil, times: 2)
+            putBack = c.original
             lastCorrection = nil
+            if !c.byRule { countUndo(c.original, corrected: c.corrected) } // own replacements are removed in the app
             scheduleSuggestions()
             return
         }

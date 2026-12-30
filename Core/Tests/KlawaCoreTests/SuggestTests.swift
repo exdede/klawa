@@ -126,6 +126,18 @@ final class MathTests: XCTestCase {
         XCTAssertNil(r("50%"))
         XCTAssertNil(r("25.11.2026"))
         XCTAssertNil(r("2+"))
+        XCTAssertNil(r("2026-12-30"))
+        XCTAssertNil(r("30/12/2026"))
+        XCTAssertNil(r("tel. 123-456-789"))
+        XCTAssertNil(r("ocena 10/10 ")) // finished with a space: the bar goes back to words
+        XCTAssertEqual(r("10-2-3=")?.insert, "5")
+    }
+
+    func testNumbersWithSpaces() {
+        XCTAssertEqual(r("kup 2 3*4")?.display, "= 12")
+        XCTAssertEqual(r("tak, 2*3")?.display, "= 6")
+        XCTAssertEqual(r("12 000*2")?.display, "= 24000")
+        XCTAssertEqual(r("2 + 2")?.display, "= 4")
     }
 }
 

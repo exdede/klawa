@@ -1,4 +1,4 @@
-/// Keys in `AppGroup.defaults`, written by the app (layout, haptics) and the keyboard (languageMode).
+/// Keys in `WordStore.defaults`, written by the app and, for the layout and language, the keyboard.
 enum SettingsKey {
     static let layout = "layout"
     static let haptics = "haptics"
@@ -13,6 +13,6 @@ enum SettingsKey {
 
 /// The owner's own words (names) with exact capitals: suggested, never autocorrected away.
 enum CustomWords {
-    static func load() -> [String] { AppGroup.defaults?.stringArray(forKey: SettingsKey.customWords) ?? [] }
-    static func save(_ words: [String]) { AppGroup.defaults?.set(words, forKey: SettingsKey.customWords) }
+    static func load() -> [String] { WordStore.defaults.stringArray(forKey: SettingsKey.customWords) ?? [] }
+    static func save(_ words: [String]) { WordStore.defaults.set(words, forKey: SettingsKey.customWords) }
 }

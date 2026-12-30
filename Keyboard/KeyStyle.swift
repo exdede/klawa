@@ -2,15 +2,17 @@ import UIKit
 
 /// iOS-like key metrics and colors.
 enum KeyStyle {
-    static let keyHeight: CGFloat = 45
-    static let rowGap: CGFloat = 11
+    /// Phone sideways: lower keys and bar.
+    static var compact = false
+    static var keyHeight: CGFloat { compact ? 33 : 45 }
+    static var rowGap: CGFloat { compact ? 6 : 11 }
     static let keyGap: CGFloat = 6
     static let sideMargin: CGFloat = 6
-    static let topPadding: CGFloat = 8
+    static var topPadding: CGFloat { compact ? 4 : 8 }
     // Taps a bit below the bottom row still hit it; below the keyboard is the system globe bar,
     // which gets nothing. Apple keeps about this much under its bottom row too.
-    static let bottomPadding: CGFloat = 8
-    static let topBarHeight: CGFloat = 44
+    static var bottomPadding: CGFloat { compact ? 4 : 8 }
+    static var topBarHeight: CGFloat { compact ? 38 : 44 }
     static let cornerRadius: CGFloat = 8
     static var keysHeight: CGFloat { topPadding + 4 * keyHeight + 3 * rowGap + bottomPadding }
     static var keyboardHeight: CGFloat { topBarHeight + keysHeight }
@@ -28,6 +30,9 @@ enum KeyStyle {
     static let pressedKey = UIColor {
         $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.4) : UIColor(white: 0.78, alpha: 1)
     }
+    /// The layout switch in the bar: groove and the part that slides.
+    static let track = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.1) : UIColor(white: 0, alpha: 0.07) }
+    static let knob = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.28) : .white }
     /// Opaque, so the keys under a press bubble or alternates strip don't show through it.
     static let popupKey = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.3, alpha: 1) : .white }
     /// Suggestion text: Apple draws it grey, not full white.

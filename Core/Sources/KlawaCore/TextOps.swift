@@ -8,12 +8,16 @@ public enum TextOps {
         return c.isLetter || c.isNumber
     }
 
-    /// "word ." -> "word.": the space before . , ? ! : ; goes away, so a sentence ends right.
-    public static func shouldRemoveSpace(before text: String, contextBefore: String?) -> Bool {
-        guard [".", ",", "?", "!", ":", ";"].contains(text), let before = contextBefore, before.hasSuffix(" "),
-              let c = before.dropLast().last else { return false }
+    /// A tapped suggestion comes with a space, and a mark typed right after it takes that space back: "word ." -> "word.".
+    /// A space typed by hand always stays: "wersja .3", "plik .env", "hej :)".
+    public static func shouldRemoveSpace(before text: String, contextBefore: String?, addedByKeyboard: Bool) -> Bool {
+        guard addedByKeyboard, [".", ",", "?", "!", ":", ";", ")", "…"].contains(text),
+              let before = contextBefore, before.hasSuffix(" "), let c = before.dropLast().last else { return false }
         return c.isLetter || c.isNumber
     }
+
+    /// Typing this finishes the word before it, like space does.
+    public static func endsWord(_ text: String) -> Bool { [".", ",", "?", "!", ":", ";", ")", "…", "”"].contains(text) }
 
     /// Characters to delete for one word-delete: trailing whitespace, then a run of word
     /// characters or a run of other non-space characters (punctuation, emoji).
@@ -48,6 +52,15 @@ extension TextOps {
         var word = String((contextBefore ?? "").reversed().prefix(while: isWordChar).reversed())
         while let f = word.first, !f.isLetter { word.removeFirst() }
         return word
+    }
+
+    /// False when the letters before the cursor are not a word of their own: part of a nickname, link, path or
+    /// emoji code ("@exdede", "exdede.xyz", ":smile"), or the cursor stands inside a word. Those are not corrected.
+    public static func isWholeWord(contextBefore: String?, contextAfter: String?) -> Bool {
+        if let next = contextAfter?.first, next.isLetter || next.isNumber { return false }
+        let before = contextBefore ?? ""
+        guard let c = before.dropLast(currentWord(contextBefore: before).count).last else { return true }
+        return !c.isNumber && !"@#/\\_.:&=+$%~".contains(c)
     }
 
     /// Word before the current one, if only spaces separate them (no sentence break).

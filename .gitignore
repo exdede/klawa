@@ -9,3 +9,5 @@ Keyboard/Info.plist
 .DS_Store
 .build/
 .swiftpm/
+build-sim/
+sim-out/

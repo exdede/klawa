@@ -75,7 +75,8 @@ per-app or per-chat language · App Store / TestFlight · iPad.
 - **Free Apple ID limits:** max 3 sideloaded apps (SideStore uses 1), 10 App IDs per 7 days.
   This project = 2 App IDs (app + keyboard extension). Don't add more extensions.
 - **Build needs macOS/Xcode** → done in GitHub Actions; nothing iOS-specific runs locally.
-- Secure text fields always get the system keyboard (iOS rule) — fine.
+- Secure text fields always get the system keyboard (iOS rule). So do login fields while Apple's password AutoFill is on,
+  and fields that ask for an ASCII keyboard unless the extension sets `IsASCIICapable` (set since 2026-12-30).
 
 ## Approaches considered
 
@@ -106,7 +107,11 @@ Resources/                  compact PL + EN frequency word lists (open-licensed)
 .github/workflows/build.yml CI: test KlawaCore, build unsigned .ipa, upload artifact / release
 ```
 
-**Data sharing (Claude's call): the keyboard is self-sufficient.** Clipboard history and the learned
+**Changed 2026-12-30:** learned words, kept words, own replacements and marked misspellings now live in the App Group
+(`Shared/WordStore.swift`), because the owner wants to see and delete them in the app. Clipboard history stays in the
+keyboard's own container. Without Full Access the keyboard uses its own container for everything and the app shows nothing.
+
+**Data sharing (Claude's call, 2026-11-24): the keyboard is self-sufficient.** Clipboard history and the learned
 user dictionary live in the **keyboard's own container**: the keyboard is their only reader and writer,
 so they never depend on an App Group. Only two things need an App Group: settings edited in the
 container app, and dictation 3b. If App Groups fail under SideStore free signing, settings move into
