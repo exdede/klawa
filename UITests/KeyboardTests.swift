@@ -12,6 +12,7 @@ final class KeyboardTests: XCTestCase {
     }
 
     private func open(_ args: [String], field: Bool = true) {
+        if field { KlawaSetup.enable(self) }
         app = XCUIApplication()
         app.launchArguments = args
         app.launch()
@@ -19,8 +20,7 @@ final class KeyboardTests: XCTestCase {
         let target = app.textFields["target"]
         XCTAssertTrue(target.waitForExistence(timeout: 20))
         target.tap()
-        if !element("Schowek").waitForExistence(timeout: 6), app.buttons["Next keyboard"].exists { app.buttons["Next keyboard"].tap() }
-        XCTAssertTrue(element("Schowek").waitForExistence(timeout: 8), "Klawa is not on screen\n" + app.debugDescription)
+        XCTAssertTrue(KlawaSetup.switchToKlawa(app), "Klawa is not on screen\n" + app.debugDescription)
         sleep(2) // the word list loads
     }
 

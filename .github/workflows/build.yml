@@ -65,7 +65,8 @@ jobs:
         include:
           - { name: fields, tests: "FieldTests", ascii: "true" }
           - { name: typing, tests: "KeyboardTests/testTwoUndosKeepAWord KeyboardTests/testNoticeCanBeTakenBack KeyboardTests/testLayoutSwitch KeyboardTests/testLoginFieldIsNotCorrected", ascii: "true" }
-          - { name: looks, tests: "KeyboardTests/testLooks KeyboardTests/testAppScreens", ascii: "true" }
+          - { name: looks, tests: "KeyboardTests/testLooks", ascii: "true" }
+          - { name: app, tests: "KeyboardTests/testAppScreens", ascii: "true" }
           - { name: fields-before, tests: "FieldTests", ascii: "false" }
     steps:
       - uses: actions/checkout@v4
